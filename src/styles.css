@@ -1,0 +1,200 @@
+:root {
+  --bg-1: #2c3654;
+  --bg-2: #10131c;
+  --ink: #f1f3f8;
+  --muted: rgba(241, 243, 248, 0.65);
+  --moon: #f3e7b0;
+  --accent: #ffd54a;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  background: radial-gradient(ellipse at 50% 20%, var(--bg-1), var(--bg-2) 75%), var(--bg-2);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* The page never scrolls: a play area that fills the screen, with the toolbar under it. */
+.app {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stage h1 {
+  margin: 12px 0 0;
+  font-size: clamp(28px, 7vw, 48px);
+  letter-spacing: 0.04em;
+}
+
+.stage p {
+  margin: 0;
+}
+
+.moon {
+  width: clamp(80px, 22vmin, 160px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fffbe6, var(--moon) 55%, #d9c77e);
+  box-shadow: 0 0 40px rgba(243, 231, 176, 0.45), 0 0 120px rgba(243, 231, 176, 0.2);
+}
+
+/* ---------- toolbar ---------- */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.42);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.info {
+  display: flex;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.buttons {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.buttons button,
+.actions button {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.buttons button:hover:not(:disabled),
+.actions button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+@media (max-width: 520px) {
+  .toolbar {
+    padding: 6px 8px 8px;
+    font-size: 13px;
+  }
+  /* The buttons take their own full-width row, sized for thumbs. */
+  .buttons {
+    flex: 1 1 100%;
+  }
+  .buttons button {
+    flex: 1;
+    padding: 10px 4px;
+  }
+}
+
+/* ---------- toast ---------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px)); /* clear of the toolbar */
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.8);
+  padding: 10px 16px;
+  border-radius: 10px;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+  z-index: 50;
+}
+
+/* ---------- dialogs ---------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 100;
+}
+
+.modal {
+  background: #1b2236;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  padding: 18px 20px;
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+.modal h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.actions button.primary {
+  background: var(--accent);
+  color: #1b1b1b;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.actions button.primary:hover:not(:disabled) {
+  background: #ffe07a;
+}

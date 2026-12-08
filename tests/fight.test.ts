@@ -112,19 +112,37 @@ describe("heroes on the board", () => {
     expect(s.discard.map((c) => c.uid)).toContain(sword.uid);
   });
 
-  it("equipment slots are 1, or 2 when promoted, and a full hero isn't a target", () => {
-    const [k, kp, s1, s2, s3] = [card("knight"), card("knight", true), card("sword"), card("sword"), card("sword")];
-    let s = placeHeroes(fight([bossAt(5)]), k, kp);
-    s = withHand(s, [s1, s2, s3]);
-    const [plain, promoted] = s.heroes;
-    expect(plain.slots).toBe(1);
-    expect(promoted.slots).toBe(2);
-    s = play(s, s1, { k: "unit", uid: plain.uid });
-    expect(validTargets(s, s2)).toEqual([{ k: "unit", uid: promoted.uid }]);
-    s = play(s, s2, { k: "unit", uid: promoted.uid });
-    s = play(s, s3, { k: "unit", uid: promoted.uid });
-    expect(validTargets(s, card("sword"))).toEqual([]);
-    expect(s.heroes[1].equipment).toHaveLength(2);
+  it("in a fight, any hero takes any amount of equipment, whatever its slots", () => {
+    const swords = Array.from({ length: 5 }, () => card("sword"));
+    let s = placeHeroes(fight([bossAt(5)]), card("knight"));
+    s = withHand(s, swords, 9);
+    const knight = s.heroes[0];
+    expect(knight.slots).toBe(1);
+    for (const sw of swords) s = play(s, sw, { k: "unit", uid: knight.uid });
+    expect(s.heroes[0].equipment).toHaveLength(5);
+    expect(s.heroes[0].attack).toBe(3 + 5 * 4);
+  });
+
+  it("worn gear isn't drawn, comes into play on its hero, and leaves with it", () => {
+    const knight = card("knight", true);
+    const sword = { ...card("sword"), on: knight.uid };
+    const shield = { ...card("shieldEq"), on: knight.uid };
+    const loose = card("sword");
+    let s = startFight([knight, sword, shield, loose, ...filler(8)], { id: "t", name: "t", island: 1, scale: 1, goblin: false, script: [bossAt(9)] }, 3).state;
+    const piles = [...s.draw, ...s.hand].map((c) => c.uid);
+    expect(piles).not.toContain(sword.uid);
+    expect(piles).not.toContain(shield.uid);
+    expect(piles).toContain(loose.uid);
+    s = withHand(s, [s.hand.find((c) => c.uid === knight.uid) ?? knight, s.hand.find((c) => c.uid === loose.uid) ?? loose, card("knight")]);
+    s = play(s, s.hand[0], { k: "gap", index: 0 });
+    expect(s.heroes[0].equipment.map((c) => c.uid)).toEqual([sword.uid, shield.uid]);
+    expect([s.heroes[0].attack, s.heroes[0].hp]).toEqual([4 + 4, 8 + 6]);
+    s = play(s, s.hand[0], { k: "unit", uid: s.heroes[0].uid }); // a loose sword on top
+    s = withHand(s, [card("knight"), card("squire"), card("priest"), card("squire")]);
+    for (let i = 0; i < 3; i++) s = play(s, s.hand[0], { k: "gap", index: s.heroes.length });
+    s = play(s, s.hand[0], { k: "replace", uid: s.heroes[0].uid });
+    // Only the sword played in the fight goes to discard.
+    expect(s.discard.map((c) => c.uid)).toEqual([loose.uid]);
   });
 });
 
@@ -217,12 +235,14 @@ describe("round order and abilities", () => {
 });
 
 describe("fight script, gold and endings", () => {
-  it("the goblin arrives at the front at 3/4 of the way to the boss and leaves after one round", () => {
+  it("the goblin enters on the right at 3/4 of the way to the boss, can be hit, and leaves after one round", () => {
     const at = goblinRound(4);
     expect(at).toBe(3);
     let s = fight([{ round: 1, enemyId: "shell" }, bossAt(4)], { goblin: true });
     while (s.round < at) s = endTurn(s).state;
-    expect(s.enemies[0].goblin).toBe(true);
+    expect(s.enemies.map((e) => !!e.goblin)).toEqual([false, true]);
+    s = withHand(s, [card("javelin")]);
+    expect(validTargets(s, s.hand[0])).toContainEqual({ k: "unit", uid: s.enemies[1].uid });
     s = endTurn(s).state;
     expect(s.enemies.some((e) => e.goblin)).toBe(false);
   });

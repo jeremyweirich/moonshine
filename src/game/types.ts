@@ -57,6 +57,8 @@ export interface CardInst {
   uid: number;
   id: string;
   up: boolean;
+  /** Equipment only: the uid of the hero card wearing it (set out of combat). Worn gear isn't drawn. */
+  on?: number;
 }
 
 export interface EnemyDef {
@@ -97,6 +99,7 @@ export interface Unit {
   attacks: number;
   // Heroes
   card?: CardInst;
+  /** Equipment points the hero can wear out of combat. In a fight, any amount can be added. */
   slots: number;
   equipment: CardInst[];
   abilities: Ability[];
@@ -130,6 +133,8 @@ export interface FightState {
   nextUid: number;
   draw: CardInst[];
   hand: CardInst[];
+  /** Equipment worn by hero cards; it comes into play attached to its hero. */
+  worn: CardInst[];
   limbo: CardInst[];
   discard: CardInst[];
   exhaust: CardInst[];

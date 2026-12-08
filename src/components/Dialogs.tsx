@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ALL_CARDS, cardDef } from "../data/cards";
 import { FINAL_FLOOR } from "../data/islands";
-import { abilityText, cardName } from "../game/cards";
+import { abilityText, cardName, isEquipment, isHero } from "../game/cards";
+import { canWear, gearOn, heroSlots, pointsUsed } from "../game/run";
 import type { CardInst, FightState, RunState, Unit } from "../game/types";
 import { CardView } from "./CardView";
 import { Modal } from "./Modal";
@@ -59,12 +60,88 @@ export function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void 
       ))}
       {unit.side === "hero" && (
         <p className="muted">
-          Equipment ({unit.equipment.length}/{unit.slots}): {unit.equipment.length ? unit.equipment.map(cardName).join(", ") : "none"}
+          Equipment: {unit.equipment.length ? unit.equipment.map(cardName).join(", ") : "none"}
         </p>
       )}
       <div className="actions">
         <button className="primary" onClick={onClose}>
           OK
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export function DeckDialog({ run, onCard, onHero, onClose }: { run: RunState; onCard: (c: CardInst) => void; onHero: (c: CardInst) => void; onClose: () => void }) {
+  const inFight = !!run.fight;
+  const nameOf = (uid: number) => {
+    const c = run.deck.find((d) => d.uid === uid);
+    return c ? cardName(c) : "?";
+  };
+  return (
+    <Modal title={`Deck (${run.deck.length})`} onClose={onClose}>
+      <p className="muted small">{inFight ? "Gear can be changed between fights." : "Tap a hero to change its gear."}</p>
+      <div className="card-grid">
+        {run.deck.map((c) => (
+          <div key={c.uid} className="deck-card">
+            <CardView card={c} onClick={() => (isHero(c) && !inFight ? onHero(c) : onCard(c))} />
+            <span className="caption">
+              {isHero(c) ? `Gear ${pointsUsed(run, c.uid)}/${heroSlots(c)}` : c.on !== undefined ? `On ${nameOf(c.on)}` : ""}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="actions">
+        <button className="primary" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Out of combat: choose what a hero wears. Worn gear isn't drawn; it comes into play with the hero. */
+export function GearDialog({ run, heroUid, onWear, onTakeOff, onClose }: { run: RunState; heroUid: number; onWear: (gear: number) => void; onTakeOff: (gear: number) => void; onClose: () => void }) {
+  const hero = run.deck.find((c) => c.uid === heroUid);
+  if (!hero) return null;
+  const worn = gearOn(run, heroUid);
+  const spare = run.deck.filter((c) => isEquipment(c) && c.on !== heroUid);
+  const nameOf = (uid: number) => cardName(run.deck.find((d) => d.uid === uid)!);
+  return (
+    <Modal title={`${cardName(hero)}: gear`} onClose={onClose}>
+      <p>
+        Points <b>{pointsUsed(run, heroUid)}</b>/{heroSlots(hero)}{" "}
+        <span className="muted small">Each piece costs its card cost. Worn gear isn't drawn: it comes into play on the hero. In a fight, any hero can take any amount.</span>
+      </p>
+      <h3 className="sub">Wearing · tap to take off</h3>
+      {worn.length ? (
+        <div className="card-grid">
+          {worn.map((c) => (
+            <CardView key={c.uid} card={c} onClick={() => onTakeOff(c.uid)} />
+          ))}
+        </div>
+      ) : (
+        <p className="muted small">Nothing.</p>
+      )}
+      <h3 className="sub">Your equipment · tap to wear</h3>
+      {spare.length ? (
+        <div className="card-grid">
+          {spare.map((c) => {
+            const ok = canWear(run, c.uid, heroUid);
+            return (
+              <div key={c.uid} className="deck-card">
+                <CardView card={c} dim={!ok} onClick={() => ok && onWear(c.uid)} />
+                <span className="caption">{c.on !== undefined ? `On ${nameOf(c.on)}` : ""}</span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="muted small">No equipment in your deck. Buy some at the armory.</p>
+      )}
+      <div className="actions">
+        <button className="primary" onClick={onClose}>
+          Done
         </button>
       </div>
     </Modal>

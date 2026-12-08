@@ -2,9 +2,9 @@ import { EQUIPMENT, STANDARD } from "../data/cards";
 import { OFFERS_PER_EVENT } from "../data/events";
 import { HEROES } from "../data/heroes";
 import { TUNING } from "../data/tuning";
-import { canUpgrade } from "./cards";
+import { canUpgrade, isHero } from "./cards";
 import { Rng } from "./rng";
-import type { CardDef, EventKind, EventState, Offer, Rarity, RunState } from "./types";
+import type { CardDef, CardInst, EventKind, EventState, Offer, Rarity, RunState } from "./types";
 
 // Event offers and services. These mutate the run they're given; run.ts clones before calling.
 
@@ -38,7 +38,8 @@ function pickWithRepeats(pool: CardDef[], n: number, rng: Rng): CardDef[] {
 export function openEvent(run: RunState, node: number, kind: EventKind, island: number): EventState {
   const rng = new Rng(run.rng);
   let defs: CardDef[] = [];
-  if (kind === "recruit") defs = pickCards(HEROES, OFFERS_PER_EVENT, island, rng);
+  // A hero you already have promoted can't get any better, so it isn't offered again.
+  if (kind === "recruit") defs = pickCards(HEROES.filter((h) => !run.deck.some((c) => c.id === h.id && c.up)), OFFERS_PER_EVENT, island, rng);
   else if (kind === "cardShop" || kind === "chest") defs = pickCards(STANDARD, OFFERS_PER_EVENT, island, rng);
   else if (kind === "equipShop") defs = pickWithRepeats(EQUIPMENT, OFFERS_PER_EVENT, rng);
   const shop = kind === "cardShop" || kind === "equipShop";
@@ -62,14 +63,34 @@ export function takeOffer(run: RunState, i: number): boolean {
   run.gold -= offer.price;
   offer.sold = true;
   if (ev.kind === "recruit" || ev.kind === "chest") ev.taken = true;
-  run.deck.push(offer.card);
+  gainCard(run, offer.card);
   return true;
 }
+
+/**
+ * Adds a card to the deck. Heroes are unique: a second copy of a hero promotes the one you have instead.
+ * Returns the card that ended up in the deck.
+ */
+export function gainCard(run: RunState, card: CardInst): CardInst {
+  const owned = isHero(card) ? run.deck.find((c) => c.id === card.id) : undefined;
+  if (owned) {
+    owned.up = true;
+    return owned;
+  }
+  run.deck.push(card);
+  return card;
+}
+
+/** Heroes you already own unpromoted: taking another copy promotes them. */
+export const promotes = (run: RunState, card: CardInst) => isHero(card) && run.deck.some((c) => c.id === card.id && !c.up);
+
+/** The blacksmith upgrades cards, not heroes (heroes are promoted by recruiting a second copy). */
+export const canSmith = (card: CardInst) => canUpgrade(card) && !isHero(card);
 
 export function upgradeCard(run: RunState, uid: number): boolean {
   const card = run.deck.find((c) => c.uid === uid);
   const cost = smithPrice(run);
-  if (!card || !canUpgrade(card) || cost > run.gold) return false;
+  if (!card || !canSmith(card) || cost > run.gold) return false;
   run.gold -= cost;
   if (run.event!.freeUsed) run.smithPaid++;
   run.event!.freeUsed = true;
@@ -84,7 +105,8 @@ export function removeCard(run: RunState, uid: number): boolean {
   run.gold -= cost;
   if (run.event!.freeUsed) run.tavernPaid++;
   run.event!.freeUsed = true;
-  run.deck.splice(i, 1);
+  const [removed] = run.deck.splice(i, 1);
+  for (const c of run.deck) if (c.on === removed.uid) c.on = undefined;
   return true;
 }
 

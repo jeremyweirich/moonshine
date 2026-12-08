@@ -4,10 +4,11 @@ import { FINAL_FIGHT, FLOOR_FIGHTS, fightDef } from "../data/fights";
 import { STARTING_HERO } from "../data/heroes";
 import { FINAL_FLOOR, islandOf, LAST_FLOOR, localFloor } from "../data/islands";
 import { TUNING } from "../data/tuning";
-import { openEvent, removeCard, takeOffer, upgradeCard } from "./events";
+import { gainCard, openEvent, removeCard, takeOffer, upgradeCard } from "./events";
 import { addToHand, endTurn, forceWin, playCard, startFight } from "./fight";
+import { isEquipment, isHero, level } from "./cards";
 import { Rng } from "./rng";
-import type { FloorNode, PlayTarget, RunState, Step } from "./types";
+import type { CardInst, FloorNode, PlayTarget, RunState, Step } from "./types";
 
 // The run: floors, nodes, events and fights. Every action returns a new run (and the fight steps to play, if any).
 
@@ -140,6 +141,37 @@ export function nextFloor(prev: RunState): RunState {
   return run;
 }
 
+// ---------- gear (out of combat) ----------
+
+/** Equipment points a hero card can wear: 1, or 2 when promoted. */
+export const heroSlots = (hero: CardInst) => level(hero).hero?.slots ?? 0;
+export const gearOn = (run: RunState, heroUid: number) => run.deck.filter((c) => c.on === heroUid);
+/** Each piece costs its card cost in points. */
+export const pointsUsed = (run: RunState, heroUid: number) => gearOn(run, heroUid).reduce((n, g) => n + level(g).cost, 0);
+
+export function canWear(run: RunState, gearUid: number, heroUid: number): boolean {
+  const gear = run.deck.find((c) => c.uid === gearUid);
+  const hero = run.deck.find((c) => c.uid === heroUid);
+  if (run.fight || !gear || !hero || !isEquipment(gear) || !isHero(hero) || gear.on === heroUid) return false;
+  return pointsUsed(run, heroUid) + level(gear).cost <= heroSlots(hero);
+}
+
+/** Puts gear on a hero (moving it off another hero if needed). */
+export function wearGear(prev: RunState, gearUid: number, heroUid: number): RunState {
+  if (!canWear(prev, gearUid, heroUid)) return prev;
+  const run = clone(prev);
+  run.deck.find((c) => c.uid === gearUid)!.on = heroUid;
+  return run;
+}
+
+export function takeOffGear(prev: RunState, gearUid: number): RunState {
+  if (prev.fight) return prev;
+  const run = clone(prev);
+  const gear = run.deck.find((c) => c.uid === gearUid);
+  if (gear) gear.on = undefined;
+  return run;
+}
+
 // ---------- debug ----------
 
 export function debugAddGold(prev: RunState, n: number): RunState {
@@ -149,8 +181,8 @@ export function debugAddGold(prev: RunState, n: number): RunState {
 export function debugAddCard(prev: RunState, id: string, up: boolean): RunState {
   const run = clone(prev);
   const card = { uid: run.nextUid++, id, up };
-  run.deck.push(card);
-  if (run.fight) run.fight = addToHand(run.fight, { ...card });
+  // A duplicate hero promotes the one in the deck; only a card that's really new also goes to hand.
+  if (gainCard(run, card) === card && run.fight) run.fight = addToHand(run.fight, { ...card });
   return run;
 }
 

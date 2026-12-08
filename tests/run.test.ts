@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { STARTER_DECK } from "../src/data/cards";
+import { cardDef, STARTER_DECK } from "../src/data/cards";
 import { TUNING } from "../src/data/tuning";
 import { smithPrice, tavernPrice } from "../src/game/events";
 import {
   closeEvent,
   collectWin,
+  canWear,
+  debugAddCard,
   debugAddGold,
+  pointsUsed,
+  takeOffGear,
+  wearGear,
   debugWin,
   eventRemove,
   eventTake,
@@ -64,6 +69,51 @@ describe("run setup", () => {
 });
 
 describe("events", () => {
+  it("a second copy of a hero promotes it; promoted heroes aren't offered again", () => {
+    let run = openKind(newRun(2), "recruit");
+    const knight = run.event!.offers.findIndex((o) => o.card.id === "knight");
+    run = eventTake(run, knight);
+    run = openKind(closeEvent(run), "recruit");
+    const again = run.event!.offers.findIndex((o) => o.card.id === "knight");
+    expect(again).toBeGreaterThanOrEqual(0);
+    run = eventTake(run, again);
+    expect(run.deck.filter((c) => c.id === "knight")).toEqual([expect.objectContaining({ up: true })]);
+    run = openKind(closeEvent(run), "recruit");
+    expect(run.event!.offers.map((o) => o.card.id)).not.toContain("knight");
+    expect(run.event!.offers.map((o) => o.card.id)).not.toContain("ox");
+  });
+
+  it("gear: worn points can't exceed slots, and only out of combat", () => {
+    let run = openKind(newRun(2), "recruit");
+    run = eventTake(run, run.event!.offers.findIndex((o) => o.card.id === "knight"));
+    run = closeEvent(run);
+    run = debugAddCard(debugAddCard(run, "sword", false), "shieldEq", false);
+    const ox = run.deck.find((c) => c.id === "ox")!;
+    const knight = run.deck.find((c) => c.id === "knight")!;
+    const sword = run.deck.find((c) => c.id === "sword")!;
+    const shield = run.deck.find((c) => c.id === "shieldEq")!;
+    // Unpromoted knight: 1 point.
+    run = wearGear(run, sword.uid, knight.uid);
+    expect(canWear(run, shield.uid, knight.uid)).toBe(false);
+    // Promoted Ox: 2 points, so it can take both (the sword moves over).
+    run = wearGear(wearGear(run, sword.uid, ox.uid), shield.uid, ox.uid);
+    expect(pointsUsed(run, ox.uid)).toBe(2);
+    expect(pointsUsed(run, knight.uid)).toBe(0);
+    run = takeOffGear(run, shield.uid);
+    expect(pointsUsed(run, ox.uid)).toBe(1);
+    const inFight = openNode(run, fightIndex(run)).run;
+    expect(canWear(inFight, shield.uid, ox.uid)).toBe(false);
+  });
+
+  it("removing a hero at the tavern frees its gear", () => {
+    let run = debugAddCard(newRun(2), "sword", false);
+    const ox = run.deck.find((c) => c.id === "ox")!;
+    const sword = run.deck.find((c) => c.id === "sword")!;
+    run = wearGear(run, sword.uid, ox.uid);
+    run = eventRemove(openKind(run, "tavern"), ox.uid);
+    expect(run.deck.find((c) => c.uid === sword.uid)!.on).toBeUndefined();
+  });
+
   it("recruit gives one unpromoted hero", () => {
     let run = openKind(newRun(2), "recruit");
     expect(run.event!.offers.every((o) => o.card.id !== "ox" && !o.card.up)).toBe(true);
@@ -103,10 +153,13 @@ describe("events", () => {
     expect(run.deck.filter((c) => c.up)).toHaveLength(8);
   });
 
-  it("the starter hero and pranks can't be upgraded", () => {
-    const run = openKind(newRun(4), "blacksmith");
-    const ox = run.deck.find((c) => c.id === "ox")!;
-    expect(eventUpgrade(run, ox.uid)).toBe(run);
+  it("the blacksmith doesn't upgrade heroes or pranks", () => {
+    let run = openKind(newRun(4), "recruit");
+    run = eventTake(run, 0);
+    run = openKind(closeEvent(run), "blacksmith");
+    const hero = run.deck.find((c) => c.id !== "ox" && cardDef(c.id).category === "hero")!;
+    expect(eventUpgrade(run, hero.uid)).toBe(run);
+    expect(eventUpgrade(run, run.deck.find((c) => c.id === "prank")!.uid)).toBe(run);
   });
 
   it("tavern: first removal each visit is free, then 70, 100, 130…", () => {

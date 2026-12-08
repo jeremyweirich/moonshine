@@ -1,12 +1,15 @@
+import { useState } from "react";
+import { cardDef } from "../data/cards";
 import { enemyDef } from "../data/enemies";
 import { EVENTS } from "../data/events";
 import { fightDef } from "../data/fights";
 import { FINAL_FLOOR, islandOf, ISLANDS, LAST_FLOOR } from "../data/islands";
-import { canUpgrade } from "../game/cards";
-import { smithPrice, tavernPrice } from "../game/events";
+import { cardName } from "../game/cards";
+import { canSmith, promotes, smithPrice, tavernPrice } from "../game/events";
 import { floorCleared } from "../game/run";
 import type { CardInst, RunState } from "../game/types";
 import { CardView } from "./CardView";
+import { Modal } from "./Modal";
 
 export function FloorScreen({ run, onOpen, onNext }: { run: RunState; onOpen: (i: number) => void; onNext: () => void }) {
   const island = islandOf(Math.min(run.floor, LAST_FLOOR));
@@ -71,6 +74,8 @@ interface EventProps {
 export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }: EventProps) {
   const ev = run.event!;
   const info = EVENTS[ev.kind];
+  const [chosen, setChosen] = useState<CardInst | null>(null);
+  const smith = ev.kind === "blacksmith";
   const deckService = ev.kind === "blacksmith" || ev.kind === "tavern";
   const cost = ev.kind === "blacksmith" ? smithPrice(run) : ev.kind === "tavern" ? tavernPrice(run) : 0;
   const costLabel = cost ? `${cost}g` : "Free";
@@ -85,33 +90,19 @@ export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }
         </div>
         <p className="muted">{info.line}</p>
         {deckService ? (
-          <>
-            <p>
-              Next {ev.kind === "blacksmith" ? "upgrade" : "removal"}: <b>{costLabel}</b>
-            </p>
-            <div className="card-grid">
-              {run.deck.map((c) => {
-                const ok = ev.kind === "blacksmith" ? canUpgrade(c) : true;
-                return (
-                  <div key={c.uid} className="offer">
-                    <CardView card={c} onClick={() => onCard(c)} />
-                    <button
-                      className="buy"
-                      disabled={!ok || cost > run.gold}
-                      onClick={() => (ev.kind === "blacksmith" ? onUpgrade(c.uid) : onRemove(c.uid))}
-                    >
-                      {ev.kind === "blacksmith" ? (ok ? `Upgrade · ${costLabel}` : "Maxed") : `Remove · ${costLabel}`}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </>
+          <DeckService
+            cards={smith ? run.deck.filter(canSmith) : run.deck}
+            verb={smith ? "upgrade" : "remove"}
+            costLabel={costLabel}
+            onPick={setChosen}
+          />
+        ) : ev.offers.length === 0 ? (
+          <p className="muted">{ev.kind === "recruit" ? "Every hero you could recruit is already promoted." : "Nothing on offer."}</p>
         ) : (
           <div className="offers">
             {ev.offers.map((o, i) => {
               const shop = ev.kind === "cardShop" || ev.kind === "equipShop";
-              const label = o.sold ? (shop ? "Sold" : "Taken") : shop ? `Buy · ${o.price}g` : "Take";
+              const label = o.sold ? (shop ? "Sold" : "Taken") : shop ? `Buy · ${o.price}g` : promotes(run, o.card) ? "Promote" : "Take";
               return (
                 <div key={o.card.uid} className={`offer ${o.sold ? "sold" : ""}`}>
                   <CardView card={o.card} onClick={() => onCard(o.card)} />
@@ -124,7 +115,59 @@ export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }
           </div>
         )}
       </div>
+      {chosen && (
+        <Modal title={`${smith ? "Upgrade" : "Remove"} ${cardName(chosen)}?`} onClose={() => setChosen(null)}>
+          {smith ? (
+            <div className="detail-cards">
+              <div>
+                <CardView card={chosen} />
+                <span className="muted small">Now</span>
+              </div>
+              <div className="current">
+                <CardView card={chosen} lv={cardDef(chosen.id).up} upgraded />
+                <span className="muted small">Upgraded</span>
+              </div>
+            </div>
+          ) : (
+            <div className="detail-cards">
+              <div className="current">
+                <CardView card={chosen} />
+              </div>
+            </div>
+          )}
+          <div className="actions">
+            <button onClick={() => setChosen(null)}>Cancel</button>
+            <button
+              className="primary"
+              disabled={cost > run.gold}
+              onClick={() => {
+                if (smith) onUpgrade(chosen.uid);
+                else onRemove(chosen.uid);
+                setChosen(null);
+              }}
+            >
+              {smith ? "Upgrade" : "Remove"} · {costLabel}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
+  );
+}
+
+function DeckService({ cards, verb, costLabel, onPick }: { cards: CardInst[]; verb: string; costLabel: string; onPick: (c: CardInst) => void }) {
+  if (!cards.length) return <p className="muted">Nothing left to {verb}.</p>;
+  return (
+    <>
+      <p>
+        Tap a card to {verb} it. Next one: <b>{costLabel}</b>
+      </p>
+      <div className="card-grid">
+        {cards.map((c) => (
+          <CardView key={c.uid} card={c} onClick={() => onPick(c)} />
+        ))}
+      </div>
+    </>
   );
 }
 

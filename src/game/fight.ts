@@ -61,8 +61,9 @@ export function startFight(deck: CardInst[], def: FightDef, rngState: number, ma
     status: "player",
     rng: 0,
     nextUid: 1,
-    draw: shuffleDeck(deck, rng),
+    draw: shuffleDeck(deck.filter((c) => c.on === undefined), rng),
     hand: [],
+    worn: deck.filter((c) => c.on !== undefined).map((c) => ({ ...c })),
     limbo: [],
     discard: [],
     exhaust: [],
@@ -108,19 +109,21 @@ function makeEnemy(s: FightState, id: string): Unit {
 
 function makeHero(s: FightState, card: CardInst): Unit {
   const h = level(card).hero!;
+  const gear = s.worn.filter((g) => g.on === card.uid);
+  const bonus = gear.flatMap((g) => level(g).effects ?? []).reduce((b, e) => (e.k === "equip" ? { atk: b.atk + e.atk, hp: b.hp + e.hp } : b), { atk: 0, hp: 0 });
   return {
     uid: s.nextUid++,
     side: "hero",
     id: card.id,
     name: cardName(card),
-    attack: h.attack,
-    hp: h.hp,
-    maxHp: h.hp,
+    attack: h.attack + bonus.atk,
+    hp: h.hp + bonus.hp,
+    maxHp: h.hp + bonus.hp,
     shield: 0,
     attacks: h.attacks ?? 1,
     card,
     slots: h.slots,
-    equipment: [],
+    equipment: gear,
     abilities: h.abilities ?? [],
     counter: 0,
   };
@@ -135,9 +138,7 @@ function beginRound(ctx: Ctx, opening = false) {
   ctx.emit({ t: "phase", phase: "start", round: s.round });
   for (const a of s.script.filter((a) => a.round === s.round)) {
     const unit = makeEnemy(s, a.enemyId);
-    // The goblin jumps to the front so that round's attacks hit it first.
-    if (unit.goblin) s.enemies.unshift(unit);
-    else s.enemies.push(unit);
+    s.enemies.push(unit);
     if (unit.boss) s.bossArrivedRound = s.round;
     ctx.emit({ t: "arrive", uid: unit.uid });
   }
@@ -261,7 +262,7 @@ function kill(ctx: Ctx, u: Unit) {
   if (u.side === "hero") {
     s.heroes = s.heroes.filter((h) => h !== u);
     s.exhaust.push(u.card!);
-    s.discard.push(...u.equipment);
+    s.discard.push(...u.equipment.filter((c) => c.on === undefined));
   } else {
     s.enemies = s.enemies.filter((e) => e !== u);
     if (u.goblin) addGold(ctx, TUNING.goblin.killBonus[islandIdx(s)], "Goblin", u.uid);
@@ -334,7 +335,8 @@ export function validTargets(s: FightState, card: CardInst): PlayTarget[] {
     if (s.heroes.length < TUNING.maxHeroes) return Array.from({ length: s.heroes.length + 1 }, (_, index) => ({ k: "gap", index }));
     return s.heroes.map((h) => ({ k: "replace", uid: h.uid }));
   }
-  if (isEquipment(card)) return s.heroes.filter((h) => h.equipment.length < h.slots).map((h) => ({ k: "unit", uid: h.uid }));
+  // Slots only limit what's worn out of combat; in a fight a hero takes any amount.
+  if (isEquipment(card)) return s.heroes.map((h) => ({ k: "unit", uid: h.uid }));
   const unit = (u: Unit): PlayTarget => ({ k: "unit", uid: u.uid });
   switch (level(card).target ?? "none") {
     case "none":
@@ -397,7 +399,8 @@ function placeHero(ctx: Ctx, card: CardInst, target: PlayTarget) {
     const old = s.heroes[i];
     ctx.emit({ t: "leave", uids: [old.uid] });
     s.exhaust.push(old.card!);
-    s.discard.push(...old.equipment);
+    // Gear added in the fight goes to discard; worn gear leaves with its hero.
+    s.discard.push(...old.equipment.filter((c) => c.on === undefined));
     s.heroes[i] = unit;
   }
   ctx.emit({ t: "arrive", uid: unit.uid });

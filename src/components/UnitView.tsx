@@ -38,11 +38,12 @@ export function UnitView({ unit, fx = {}, order, incoming, dies, glow, hover, dr
           onClick={onTap}
         >
           {unit.shield > 0 && <span className="badge shield">{unit.shield}</span>}
-          {unit.side === "hero" && unit.slots > 0 && (
-            <span className="slots">
-              {Array.from({ length: unit.slots }, (_, i) => (
-                <i key={i} className={i < unit.equipment.length ? "full" : ""} />
+          {unit.equipment.length > 0 && (
+            <span className="slots" title="Equipment">
+              {unit.equipment.slice(0, 4).map((c) => (
+                <i key={c.uid} className="full" />
               ))}
+              {unit.equipment.length > 4 && <b>+{unit.equipment.length - 4}</b>}
             </span>
           )}
           <span className="unit-name">{unit.name}</span>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
-import { CardList, CardDetail, DebugPanel, FightOver, Menu, UnitDetail } from "./components/Dialogs";
+import { CardList, CardDetail, DebugPanel, DeckDialog, FightOver, GearDialog, Menu, UnitDetail } from "./components/Dialogs";
 import { FightScreen, type Pile } from "./components/FightScreen";
 import { EndScreen, EventPanel, FloorScreen } from "./components/FloorScreen";
 import { FINAL_FLOOR, ISLANDS } from "./data/islands";
@@ -23,6 +23,8 @@ import {
   nextFloor,
   openNode,
   retryFight,
+  takeOffGear,
+  wearGear,
   type RunResult,
 } from "./game/run";
 import type { CardInst, PlayTarget, RunState, Step, Unit } from "./game/types";
@@ -32,6 +34,8 @@ type Dialog =
   | { k: "card"; card: CardInst }
   | { k: "unit"; unit: Unit }
   | { k: "list"; title: string; cards: CardInst[]; note?: string }
+  | { k: "deck" }
+  | { k: "gear"; heroUid: number }
   | { k: "menu" };
 
 function initialSeed(): number {
@@ -102,7 +106,7 @@ export function App() {
         </span>
         <span className="where">{run.floor >= FINAL_FLOOR ? `Island ${island} · Final boss` : `Island ${island} · Floor ${run.floor}`}</span>
         <span className="hp-top">♥ {hp}</span>
-        <button onClick={() => open({ k: "list", title: "Deck", cards: run.deck })}>Deck</button>
+        <button onClick={() => open({ k: "deck" })}>Deck</button>
         <button onClick={() => open({ k: "menu" })} aria-label="Menu">
           ☰
         </button>
@@ -149,6 +153,9 @@ export function App() {
       {dialogs.map((d, i) => {
         if (d.k === "card") return <CardDetail key={i} card={d.card} onClose={closeTop} />;
         if (d.k === "unit") return <UnitDetail key={i} unit={d.unit} onClose={closeTop} />;
+        if (d.k === "deck") return <DeckDialog key={i} run={run} onCard={(card) => open({ k: "card", card })} onHero={(h) => open({ k: "gear", heroUid: h.uid })} onClose={closeTop} />;
+        if (d.k === "gear")
+          return <GearDialog key={i} run={run} heroUid={d.heroUid} onWear={(g) => setRun(wearGear(run, g, d.heroUid))} onTakeOff={(g) => setRun(takeOffGear(run, g))} onClose={closeTop} />;
         if (d.k === "list") return <CardList key={i} title={d.title} cards={d.cards} note={d.note} onCard={(card) => open({ k: "card", card })} onClose={closeTop} />;
         return (
           <Menu

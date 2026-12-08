@@ -77,7 +77,7 @@ End screen (fights lost, gold earned, final deck, seed)
 - The first hero goes in the middle. Each later hero is inserted at any gap: either end, or between two heroes. The row stays centered visually.
 - With 4 heroes on board, playing another hero means picking one to replace. The replaced hero goes to exhaust.
 - Buffs (like Gore's +2/+0 and Snort's +0/+2) last for the rest of the fight. Damage stays too. Everything resets after the fight.
-- Equipment attached to a hero leaves with it. When a hero dies or is replaced, its equipment cards go to the discard pile. **[ASSUMED]**
+- Equipment attached to a hero leaves with it. When a hero dies or is replaced, equipment played on it during the fight goes to the discard pile **[ASSUMED]**; gear it wore into the fight (§7) leaves with it.
 
 ### 5.3 Round order
 
@@ -100,7 +100,7 @@ End screen (fights lost, gold earned, final deck, seed)
 
 - Base gold per fight: island 1/2/3 ≈ the price of a common/uncommon/rare card (`tuning.ts`).
 - **Boss speed bonus**: full bonus if the boss dies on the round it arrives, minus a fixed step per extra round, never below 0.
-- **Treasure goblins**: in 2 of the 4 fights on each island, a goblin arrives at 3/4 of the way to the boss round. It's there for **one round only**. It has very high HP, gives gold per X damage taken, and gives a big bonus if killed. If it's still alive at cleanup, it leaves. **[ASSUMED]** It arrives at the front (position 0), so that round's attacks hit it first. It doesn't attack.
+- **Treasure goblins**: in 2 of the 4 fights on each island, a goblin arrives at 3/4 of the way to the boss round. It's there for **one round only**. It has very high HP, gives gold per X damage taken, and gives a big bonus if killed. If it's still alive at cleanup, it leaves. It enters on the right like any other arrival, and can be targeted and hit while other enemies are alive. It doesn't attack.
 - Show gold popping off as it's earned; this is part of the feel.
 
 ### 5.6 Player HP
@@ -127,7 +127,7 @@ Units are plain colored boxes with a name for now (heroes one color, enemies ano
 - A card plays only when it's **released in the play area** (the board, above the hand). Targeted cards also need a valid target under the finger. Releasing back over the hand, or anywhere else that isn't valid, returns the card to the hand and does nothing. There's no tap-to-play.
 - Untargeted cards: release anywhere in the play area.
 - Hero cards: the gaps in the hero row where it can go glow (ends and between heroes). Release over a gap to place the hero. With 4 heroes, the heroes themselves glow as replace targets.
-- Equipment cards: heroes with a free equipment slot glow. **[ASSUMED]** A hero with full slots isn't a valid target.
+- Equipment cards: every hero glows. In a fight there's no limit to how much equipment a hero can take.
 - Cards you can't afford can't be picked up, and are dimmed.
 - **Tap** a card (press and release without dragging) to show its full details, including the upgraded version. Tap a unit to see its details.
 - **Damage preview** (high value for feel): while it's the player's turn, each enemy shows the damage it will take in the coming hero phase next to its HP (e.g. `40 −15`), and each hero shows what it will take from the enemy phase. It updates live as cards are played. Computed by running the battle phase on a copy of the state, so it's exact whenever the battle is deterministic.
@@ -152,7 +152,7 @@ Units are plain colored boxes with a name for now (heroes one color, enemies ano
 
 Stats: `cost` (actions), `attack`, `hp`, `attacks` (default 1), `equipmentSlots`, `rarity` (common/uncommon/rare), and an optional ability.
 
-- **Promotion** is the upgrade system for heroes. Every hero has a default and a promoted version, written `x (y)` as with other cards. The blacksmith promotes a hero the same way it upgrades a card, at the same price. Equipment slots are 1 (2).
+- **Promotion** is the upgrade system for heroes. Every hero has a default and a promoted version, written `x (y)` as with other cards. A hero is promoted by getting a second copy of it: you can't have two copies of the same hero, so the copy promotes the one you have instead. Recruit doesn't offer heroes you already have promoted. The blacksmith doesn't upgrade heroes. Equipment slots are 1 (2): the equipment points a hero can wear out of combat (§7).
 - Recruited heroes always start unpromoted.
 - Each class gives its zodiac animal as the starting hero, and the starting hero is **always promoted**. Only Ox for now.
 
@@ -182,7 +182,10 @@ Stats: `attack`, `hp`, `attacks`, plus flags `boss` and `goblin`. Around 5 regul
 
 Categories in the skeleton: **Standard**, **Hero** and **Equipment**. (Status is cut. Pranks are Standard cards that are unplayable and temporary.)
 
-**Equipment** cards target one hero and attach to it, taking up one equipment slot for the rest of the fight. Their bonus lasts while they're attached.
+**Equipment** cards target one hero and attach to it for the rest of the fight. Their bonus lasts while they're attached.
+
+- **Out of combat** (Deck → tap a hero), a hero can wear equipment up to its slots, each piece costing its card cost in points. E.g. a promoted hero (2 slots) can wear a Sword and a Shield. Worn equipment isn't drawn: it comes into play attached to the hero when the hero is played.
+- **In a fight**, equipment played from hand can go on any hero, with no limit (ten Swords on one hero is fine).
 
 | Equipment | Cost | Effect |
 |---|---|---|
@@ -211,7 +214,7 @@ Heroes: Knight, Squire and Priest from §6.1. Equipment: Sword and Shield. Plus 
 | **Recruit** | Choose 1 of 3 heroes, free. Rarity weighted by island. Appears on floors 1 and 3 of every island (so twice per island). |
 | **Card shop** | 3 cards for sale; rarity weighted by island. |
 | **Equipment shop** | 3 equipment cards for sale. With only Sword and Shield in the pool, offers can repeat. |
-| **Blacksmith** | Upgrade cards or promote heroes. The first upgrade at each visit is free. After that, each paid upgrade costs 20, then 40, 60, … (+20 each time). The price climbs across the whole run, and free upgrades don't raise it. Example: visit 1 is free, then 20. Visit 2 is free, then 40, then 60. Visit 3 is free, then 80. |
+| **Blacksmith** | Upgrade cards (not heroes). Only upgradable cards are shown; tap one to upgrade it. The first upgrade at each visit is free. After that, each paid upgrade costs 20, then 40, 60, … (+20 each time). The price climbs across the whole run, and free upgrades don't raise it. Example: visit 1 is free, then 20. Visit 2 is free, then 40, then 60. Visit 3 is free, then 80. |
 | **Tavern** | Remove cards. Same rule: the first removal at each visit is free, then 70, 100, 130, … (+30 per paid removal, across the run). |
 | **Chest** | Choose 1 of 3 cards for free (or skip). |
 
@@ -229,7 +232,7 @@ Class select and other zodiac classes · art, theming, island variants · path f
 
 ## 11. Tests
 
-Deck piles (limbo, shuffle on empty, temp cards exhaust), hero insertion/replacement, round order and targeting, Growth timing, Knight's bonus on its attack, Priest's card counter, equipment slots (1/2 by promotion), goblin leaving after one round, boss win and speed bonus, loss and round cap restore the pre-fight snapshot, damage preview matches the real battle phase, goblin gold, service price scaling (free uses don't raise the price), seeded runs reproduce exactly.
+Deck piles (limbo, shuffle on empty, temp cards exhaust), hero insertion/replacement, round order and targeting, Growth timing, Knight's bonus on its attack, Priest's card counter, worn equipment within slots (1/2 by promotion) and unlimited equipment in a fight, a duplicate hero promotes, goblin entering on the right and leaving after one round, boss win and speed bonus, loss and round cap restore the pre-fight snapshot, damage preview matches the real battle phase, goblin gold, service price scaling (free uses don't raise the price), seeded runs reproduce exactly.
 
 ## 12. Open questions
 

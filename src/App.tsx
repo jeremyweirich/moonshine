@@ -1,36 +1,188 @@
-import { useState } from "react";
-import { Modal } from "./components/Modal";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { CardList, CardDetail, DebugPanel, FightOver, Menu, UnitDetail } from "./components/Dialogs";
+import { FightScreen, type Pile } from "./components/FightScreen";
+import { EndScreen, EventPanel, FloorScreen } from "./components/FloorScreen";
+import { FINAL_FLOOR, ISLANDS } from "./data/islands";
+import { TUNING } from "./data/tuning";
+import { randomSeed } from "./game/rng";
+import {
+  closeEvent,
+  collectWin,
+  debugAddCard,
+  debugAddGold,
+  debugJump,
+  debugSetHp,
+  debugWin,
+  eventRemove,
+  eventTake,
+  eventUpgrade,
+  fightEndTurn,
+  fightPlay,
+  islandFor,
+  newRun,
+  nextFloor,
+  openNode,
+  retryFight,
+  type RunResult,
+} from "./game/run";
+import type { CardInst, PlayTarget, RunState, Step, Unit } from "./game/types";
+import { read, write } from "./storage";
 
-/** Placeholder shell: a play area, and a toolbar at the bottom for thumbs. */
+type Dialog =
+  | { k: "card"; card: CardInst }
+  | { k: "unit"; unit: Unit }
+  | { k: "list"; title: string; cards: CardInst[]; note?: string }
+  | { k: "menu" };
+
+function initialSeed(): number {
+  const param = new URLSearchParams(location.search).get("seed");
+  const n = param === null ? NaN : Number(param);
+  return Number.isFinite(n) ? n : randomSeed();
+}
+
+function loadSpeed(): number {
+  const s = read("speed");
+  return typeof s === "number" && (TUNING.speeds as readonly number[]).includes(s) ? s : 1;
+}
+
+const speedLabel = (s: number) => (s ? `${s}x` : "instant");
+
 export function App() {
-  const [about, setAbout] = useState(false);
+  const [run, setRun] = useState<RunState>(() => newRun(initialSeed()));
+  const [anim, setAnim] = useState<{ steps: Step[]; i: number } | null>(null);
+  const [speed, setSpeed] = useState(loadSpeed);
+  const [dialogs, setDialogs] = useState<Dialog[]>([]);
+  const [debug, setDebug] = useState(false);
+
+  const step = anim ? anim.steps[anim.i] : null;
+  const open = (d: Dialog) => setDialogs((ds) => [...ds, d]);
+  const closeTop = useCallback(() => setDialogs((ds) => ds.slice(0, -1)), []);
+
+  const apply = (r: RunResult) => {
+    setRun(r.run);
+    setAnim(r.steps.length && speed ? { steps: r.steps, i: 0 } : null);
+  };
+
+  // Play the step queue back, one event at a time.
+  useEffect(() => {
+    if (!anim) return;
+    const ms = TUNING.anim[anim.steps[anim.i].ev.t] / (speed || 1);
+    const t = setTimeout(() => setAnim((a) => (a && a.i + 1 < a.steps.length ? { ...a, i: a.i + 1 } : null)), speed ? ms : 0);
+    return () => clearTimeout(t);
+  }, [anim, speed]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "`") setDebug((d) => !d);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const cycleSpeed = () => {
+    const i = TUNING.speeds.indexOf(speed as (typeof TUNING.speeds)[number]);
+    const next = TUNING.speeds[(i + 1) % TUNING.speeds.length];
+    setSpeed(next);
+    write("speed", next);
+    if (!next) setAnim(null);
+  };
+
+  const fight = run.fight;
+  const island = islandFor(run.floor);
+  const gold = run.gold + (fight ? (step ? step.view.gold : fight.gold) : 0);
+  const hp = fight ? (step ? step.view.playerHp : fight.playerHp) : run.maxHp;
+  const theme = ISLANDS[island - 1];
+  const fightOver = fight && !anim && fight.status !== "player";
 
   return (
-    <div className="app">
+    <div className="app" style={{ "--bg-1": theme.bg1, "--bg-2": theme.bg2 } as CSSProperties}>
+      <header className="topbar">
+        <span className="gold" key={gold}>
+          {gold}g
+        </span>
+        <span className="where">{run.floor >= FINAL_FLOOR ? `Island ${island} · Final boss` : `Island ${island} · Floor ${run.floor}`}</span>
+        <span className="hp-top">♥ {hp}</span>
+        <button onClick={() => open({ k: "list", title: "Deck", cards: run.deck })}>Deck</button>
+        <button onClick={() => open({ k: "menu" })} aria-label="Menu">
+          ☰
+        </button>
+      </header>
+
       <main className="stage">
-        <div className="moon" aria-hidden="true" />
-        <h1>Moonshine</h1>
-        <p className="muted">Coming soon.</p>
+        {run.screen === "fight" && fight ? (
+          <FightScreen
+            fight={fight}
+            step={step}
+            speed={speed}
+            onSpeed={cycleSpeed}
+            onPlay={(uid: number, t: PlayTarget) => apply(fightPlay(run, uid, t))}
+            onEndTurn={() => apply(fightEndTurn(run))}
+            onCard={(card) => open({ k: "card", card })}
+            onUnit={(unit) => open({ k: "unit", unit })}
+            onPile={(p: Pile) => {
+              const v = fight;
+              if (p === "draw")
+                open({ k: "list", title: "Draw pile", cards: [...v.draw].sort((a, b) => a.id.localeCompare(b.id)), note: "Shown in a fixed order, not the draw order." });
+              else open({ k: "list", title: p === "discard" ? "Discard pile" : "Exhausted", cards: p === "discard" ? v.discard : v.exhaust });
+            }}
+          />
+        ) : run.screen === "end" ? (
+          <EndScreen run={run} onNew={() => setRun(newRun(randomSeed()))} onCard={(card) => open({ k: "card", card })} />
+        ) : (
+          <FloorScreen run={run} onOpen={(i) => apply(openNode(run, i))} onNext={() => setRun(nextFloor(run))} />
+        )}
       </main>
 
-      <footer className="toolbar">
-        <div className="info">
-          <span className="muted">Moonshine</span>
-        </div>
-        <div className="buttons">
-          <button onClick={() => setAbout(true)}>About</button>
-        </div>
-      </footer>
+      {run.screen === "event" && run.event && (
+        <EventPanel
+          run={run}
+          onTake={(i) => setRun(eventTake(run, i))}
+          onUpgrade={(uid) => setRun(eventUpgrade(run, uid))}
+          onRemove={(uid) => setRun(eventRemove(run, uid))}
+          onCard={(card) => open({ k: "card", card })}
+          onClose={() => setRun(closeEvent(run))}
+        />
+      )}
 
-      {about && (
-        <Modal title="Moonshine" onClose={() => setAbout(false)}>
-          <p>A new game, still taking shape.</p>
-          <div className="actions">
-            <button className="primary" onClick={() => setAbout(false)}>
-              OK
-            </button>
-          </div>
-        </Modal>
+      {fightOver && <FightOver fight={fight} onContinue={() => setRun(collectWin(run))} onRetry={() => apply(retryFight(run))} />}
+
+      {dialogs.map((d, i) => {
+        if (d.k === "card") return <CardDetail key={i} card={d.card} onClose={closeTop} />;
+        if (d.k === "unit") return <UnitDetail key={i} unit={d.unit} onClose={closeTop} />;
+        if (d.k === "list") return <CardList key={i} title={d.title} cards={d.cards} note={d.note} onCard={(card) => open({ k: "card", card })} onClose={closeTop} />;
+        return (
+          <Menu
+            key={i}
+            run={run}
+            speedLabel={speedLabel(speed)}
+            onSpeed={cycleSpeed}
+            onDebug={() => {
+              setDebug(true);
+              closeTop();
+            }}
+            onNewRun={() => {
+              setRun(newRun(randomSeed()));
+              setAnim(null);
+              setDialogs([]);
+            }}
+            onClose={closeTop}
+          />
+        );
+      })}
+
+      {debug && (
+        <DebugPanel
+          run={run}
+          onGold={() => setRun(debugAddGold(run, 100))}
+          onCard={(id, up) => setRun(debugAddCard(run, id, up))}
+          onHp={(n) => setRun(debugSetHp(run, n))}
+          onWin={() => apply(debugWin(run))}
+          onJump={(f) => {
+            setAnim(null);
+            setRun(debugJump(run, f));
+          }}
+          onClose={() => setDebug(false)}
+        />
       )}
     </div>
   );

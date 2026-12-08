@@ -1,0 +1,177 @@
+import { STARTER_DECK } from "../data/cards";
+import { EVENT_POOL, RECRUIT_FLOORS } from "../data/events";
+import { FINAL_FIGHT, FLOOR_FIGHTS, fightDef } from "../data/fights";
+import { STARTING_HERO } from "../data/heroes";
+import { FINAL_FLOOR, islandOf, LAST_FLOOR, localFloor } from "../data/islands";
+import { TUNING } from "../data/tuning";
+import { openEvent, removeCard, takeOffer, upgradeCard } from "./events";
+import { addToHand, endTurn, forceWin, playCard, startFight } from "./fight";
+import { Rng } from "./rng";
+import type { FloorNode, PlayTarget, RunState, Step } from "./types";
+
+// The run: floors, nodes, events and fights. Every action returns a new run (and the fight steps to play, if any).
+
+export interface RunResult {
+  run: RunState;
+  steps: Step[];
+}
+
+const clone = (run: RunState) => structuredClone(run);
+const done = (run: RunState): RunResult => ({ run, steps: [] });
+
+export const islandFor = (floor: number) => islandOf(Math.min(floor, LAST_FLOOR));
+
+export function newRun(seed: number): RunState {
+  const deck = STARTER_DECK.map((id, i) => ({ uid: i + 1, id, up: id === STARTING_HERO }));
+  const run: RunState = {
+    seed,
+    rng: new Rng(seed).state,
+    nextUid: deck.length + 1,
+    deck,
+    gold: 0,
+    goldEarned: 0,
+    maxHp: TUNING.playerHp,
+    floor: 1,
+    nodes: [],
+    smithPaid: 0,
+    tavernPaid: 0,
+    losses: 0,
+    screen: "floor",
+  };
+  run.nodes = makeFloor(run, 1);
+  return run;
+}
+
+/** Three distinct events (Recruit forced on floors 1 and 3 of each island) and the floor's fight. */
+export function makeFloor(run: RunState, floor: number): FloorNode[] {
+  if (floor >= FINAL_FLOOR) return [{ kind: "fight", fightId: FINAL_FIGHT.id, done: false }];
+  const rng = new Rng(run.rng);
+  const recruit = RECRUIT_FLOORS.includes(localFloor(floor));
+  const kinds = rng.shuffle([...EVENT_POOL]).slice(0, recruit ? 2 : 3) as FloorNode["kind"][];
+  if (recruit) kinds.splice(rng.int(kinds.length + 1), 0, "recruit");
+  run.rng = rng.state;
+  return [...kinds.map((kind) => ({ kind, done: false })), { kind: "fight", fightId: FLOOR_FIGHTS[floor - 1].id, done: false }];
+}
+
+export const floorCleared = (run: RunState) => run.nodes.every((n) => n.done);
+
+export function openNode(prev: RunState, i: number): RunResult {
+  const run = clone(prev);
+  const node = run.nodes[i];
+  if (!node || node.done) return done(prev);
+  if (node.kind === "fight") return enterFight(run, i);
+  run.event = openEvent(run, i, node.kind, islandFor(run.floor));
+  node.done = true; // Opening an event is enough; it can be closed without taking anything.
+  run.screen = "event";
+  return done(run);
+}
+
+export function closeEvent(prev: RunState): RunState {
+  const run = clone(prev);
+  run.event = undefined;
+  run.screen = "floor";
+  return run;
+}
+
+export function eventTake(prev: RunState, offer: number): RunState {
+  const run = clone(prev);
+  return takeOffer(run, offer) ? run : prev;
+}
+
+export function eventUpgrade(prev: RunState, uid: number): RunState {
+  const run = clone(prev);
+  return upgradeCard(run, uid) ? run : prev;
+}
+
+export function eventRemove(prev: RunState, uid: number): RunState {
+  const run = clone(prev);
+  return removeCard(run, uid) ? run : prev;
+}
+
+/** Takes the pre-fight snapshot (deck, gold, HP, RNG), then starts the fight. */
+function enterFight(run: RunState, node: number): RunResult {
+  run.snapshot = clone({ ...run, snapshot: undefined, fight: undefined });
+  run.fightNode = node;
+  const { state, steps } = startFight(run.deck, fightDef(run.nodes[node].fightId!), run.rng, run.maxHp);
+  run.fight = state;
+  run.screen = "fight";
+  return { run, steps };
+}
+
+export function fightPlay(run: RunState, cardUid: number, target: PlayTarget): RunResult {
+  const { state, steps } = playCard(run.fight!, cardUid, target);
+  return { run: { ...run, fight: state }, steps };
+}
+
+export function fightEndTurn(run: RunState): RunResult {
+  const { state, steps } = endTurn(run.fight!);
+  return { run: { ...run, fight: state }, steps };
+}
+
+/** After a win: bank the gold, keep the fight's RNG, and mark the node done. */
+export function collectWin(prev: RunState): RunState {
+  const run = clone(prev);
+  const f = run.fight!;
+  if (f.status !== "won") return prev;
+  run.gold += f.gold;
+  run.goldEarned += f.gold;
+  run.rng = f.rng;
+  run.nodes[run.fightNode!].done = true;
+  run.fight = undefined;
+  run.snapshot = undefined;
+  run.fightNode = undefined;
+  run.screen = run.floor >= FINAL_FLOOR ? "end" : "floor";
+  return run;
+}
+
+/** After a loss: restore the run exactly as it was before the fight, count the loss, and start again. */
+export function retryFight(prev: RunState): RunResult {
+  const run = clone(prev.snapshot!);
+  run.losses = prev.losses + 1;
+  return enterFight(run, prev.fightNode!);
+}
+
+export function nextFloor(prev: RunState): RunState {
+  if (!floorCleared(prev)) return prev;
+  const run = clone(prev);
+  run.floor++;
+  run.nodes = makeFloor(run, run.floor);
+  run.screen = "floor";
+  return run;
+}
+
+// ---------- debug ----------
+
+export function debugAddGold(prev: RunState, n: number): RunState {
+  return { ...prev, gold: prev.gold + n };
+}
+
+export function debugAddCard(prev: RunState, id: string, up: boolean): RunState {
+  const run = clone(prev);
+  const card = { uid: run.nextUid++, id, up };
+  run.deck.push(card);
+  if (run.fight) run.fight = addToHand(run.fight, { ...card });
+  return run;
+}
+
+export function debugSetHp(prev: RunState, hp: number): RunState {
+  const run = clone(prev);
+  if (run.fight) run.fight.playerHp = Math.max(1, hp);
+  else run.maxHp = Math.max(1, hp);
+  return run;
+}
+
+export function debugWin(run: RunState): RunResult {
+  if (!run.fight) return done(run);
+  const { state, steps } = forceWin(run.fight);
+  return { run: { ...run, fight: state }, steps };
+}
+
+export function debugJump(prev: RunState, floor: number): RunState {
+  const run = clone(prev);
+  run.floor = Math.max(1, Math.min(FINAL_FLOOR, floor));
+  run.nodes = makeFloor(run, run.floor);
+  run.fight = run.snapshot = run.event = run.fightNode = undefined;
+  run.screen = "floor";
+  return run;
+}

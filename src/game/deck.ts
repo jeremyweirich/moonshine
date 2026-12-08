@@ -1,0 +1,51 @@
+import { isHero, level } from "./cards";
+import { Rng } from "./rng";
+import type { CardInst, FightState } from "./types";
+
+/**
+ * Draws n cards. An empty draw pile is refilled by shuffling the discard pile into it (limbo is not).
+ * Returns how many were drawn.
+ */
+export function drawCards(s: FightState, n: number): number {
+  const rng = new Rng(s.rng);
+  let drawn = 0;
+  for (let i = 0; i < n; i++) {
+    if (s.draw.length === 0) {
+      if (s.discard.length === 0) break;
+      s.draw = rng.shuffle(s.discard);
+      s.discard = [];
+    }
+    s.hand.push(s.draw.pop()!);
+    drawn++;
+  }
+  s.rng = rng.state;
+  return drawn;
+}
+
+/** End of turn: unplayed cards go to discard (temporary ones to exhaust), then limbo goes to discard. */
+export function discardHand(s: FightState): void {
+  for (const card of s.hand) (level(card).temporary ? s.exhaust : s.discard).push(card);
+  s.hand = [];
+  s.discard.push(...s.limbo);
+  s.limbo = [];
+}
+
+/** Shuffles the deck into a fresh draw pile (the top is the end of the array). */
+export function shuffleDeck(deck: CardInst[], rng: Rng): CardInst[] {
+  return rng.shuffle(deck.map((c) => ({ ...c })));
+}
+
+/**
+ * Draws the opening hand so that it holds at least one hero, if the deck has one:
+ * if none came up, the top hero in the draw pile swaps places with a random card in hand.
+ */
+export function drawOpeningHand(s: FightState, n: number): void {
+  drawCards(s, n);
+  if (s.hand.length === 0 || s.hand.some(isHero)) return;
+  const heroAt = s.draw.findLastIndex(isHero);
+  if (heroAt < 0) return;
+  const rng = new Rng(s.rng);
+  const swap = rng.int(s.hand.length);
+  [s.hand[swap], s.draw[heroAt]] = [s.draw[heroAt], s.hand[swap]];
+  s.rng = rng.state;
+}

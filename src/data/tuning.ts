@@ -1,0 +1,69 @@
+// Every magic number in one place. Indexed arrays are per island: [island 1, island 2, island 3].
+
+export const TUNING = {
+  actionsPerTurn: 3,
+  drawPerTurn: 4,
+  maxHeroes: 4,
+  playerHp: 20,
+  /** Hidden safety net: the fight is lost after this many rounds. */
+  roundCap: 20,
+
+  /** Enemy stat multipliers per island (the final boss fight counts as island 3). */
+  islandAttack: [1, 1.3, 1.55],
+  islandHp: [1, 1.6, 2.3],
+
+  /** Gold for winning a fight. */
+  fightGold: [50, 75, 110],
+  /** Full bonus if the boss dies the round it arrives, minus `step` per extra round, never below 0. */
+  speedBonus: [30, 45, 70],
+  speedStep: [6, 9, 14],
+
+  goblin: {
+    /** Arrives at this fraction of the way to the boss round. */
+    arriveAt: 0.75,
+    /** Gold paid per `chunk` damage taken. */
+    chunk: 5,
+    goldPerChunk: [2, 3, 4],
+    killBonus: [40, 60, 90],
+  },
+
+  /** Price ranges by rarity, rounded to `priceStep`. */
+  prices: {
+    starter: [25, 50],
+    common: [25, 75],
+    uncommon: [50, 100],
+    rare: [75, 150],
+  } as Record<string, [number, number]>,
+  priceStep: 5,
+  /** Weights for [common, uncommon, rare] in shops, chests and recruits. */
+  rarityWeights: [
+    [70, 25, 5],
+    [45, 40, 15],
+    [25, 45, 30],
+  ],
+
+  /** Paid upgrades cost step × (paid so far + 1): 20, 40, 60… */
+  smithStep: 20,
+  /** Paid removals cost base + step × paid so far: 70, 100, 130… */
+  tavernBase: 70,
+  tavernStep: 30,
+
+  /** Battle step durations in ms at 1x. */
+  anim: {
+    phase: 320,
+    play: 120,
+    attack: 170,
+    hit: 190,
+    playerHit: 220,
+    death: 260,
+    buff: 220,
+    shield: 220,
+    arrive: 340,
+    leave: 300,
+    gold: 280,
+    draw: 0,
+    win: 300,
+    lose: 300,
+  },
+  speeds: [1, 2, 4, 0] as const, // 0 = instant
+};

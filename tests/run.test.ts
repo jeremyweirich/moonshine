@@ -162,6 +162,24 @@ describe("events", () => {
     expect(eventUpgrade(run, run.deck.find((c) => c.id === "prank")!.uid)).toBe(run);
   });
 
+  it("events can be left and reopened as they were, and the free upgrade isn't renewed", () => {
+    let run = debugAddGold(openKind(newRun(4), "blacksmith"), 1000);
+    const cards = run.deck.filter((c) => c.id !== "ox" && c.id !== "prank").map((c) => c.uid);
+    run = eventUpgrade(run, cards[0]);
+    run = closeEvent(run);
+    expect(run.nodes[0].done).toBe(true);
+    run = openNode(run, 0).run;
+    expect(run.screen).toBe("event");
+    expect(smithPrice(run)).toBe(TUNING.smithStep);
+    // A shop keeps its offers and what was sold.
+    run = openKind(closeEvent(run), "cardShop");
+    const offers = run.event!.offers.map((o) => o.card.id);
+    run = closeEvent(eventTake(run, 0));
+    run = openNode(run, 0).run;
+    expect(run.event!.offers.map((o) => o.card.id)).toEqual(offers);
+    expect(run.event!.offers[0].sold).toBe(true);
+  });
+
   it("tavern: first removal each visit is free, then 70, 100, 130…", () => {
     let run = debugAddGold(openKind(newRun(4), "tavern"), 1000);
     const prices: number[] = [];

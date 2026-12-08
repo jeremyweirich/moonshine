@@ -59,9 +59,11 @@ export const floorCleared = (run: RunState) => run.nodes.every((n) => n.done);
 export function openNode(prev: RunState, i: number): RunResult {
   const run = clone(prev);
   const node = run.nodes[i];
-  if (!node || node.done) return done(prev);
+  if (!node || (node.done && node.kind === "fight")) return done(prev);
   if (node.kind === "fight") return enterFight(run, i);
-  run.event = openEvent(run, i, node.kind, islandFor(run.floor));
+  // Events can be left and reopened as often as you like; they keep their offers and what you've done there.
+  run.event = node.event ?? openEvent(run, i, node.kind, islandFor(run.floor));
+  node.event = undefined;
   node.done = true; // Opening an event is enough; it can be closed without taking anything.
   run.screen = "event";
   return done(run);
@@ -69,6 +71,7 @@ export function openNode(prev: RunState, i: number): RunResult {
 
 export function closeEvent(prev: RunState): RunState {
   const run = clone(prev);
+  if (run.event) run.nodes[run.event.node].event = run.event;
   run.event = undefined;
   run.screen = "floor";
   return run;

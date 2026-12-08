@@ -205,8 +205,11 @@ export type EventKind = "recruit" | "cardShop" | "equipShop" | "blacksmith" | "t
 
 export interface FloorNode {
   kind: "fight" | EventKind;
+  /** Fights: won. Events: opened at least once. */
   done: boolean;
   fightId?: string;
+  /** An event's state, kept when you leave so it can be reopened as it was. */
+  event?: EventState;
 }
 
 export interface Offer {

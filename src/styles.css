@@ -189,12 +189,24 @@ button.danger {
   background: linear-gradient(180deg, #3e3324, #261f17);
 }
 
-.card.rarity-uncommon .card-name {
-  color: #9fd8ff;
+/* Rarity is a gem in the top-right corner; name colour is kept for "upgraded". */
+.card-gem {
+  position: absolute;
+  top: 7px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border-radius: 1px;
+  background: #c8ccd6;
 }
 
-.card.rarity-rare .card-name {
-  color: #ffd27a;
+.card.rarity-uncommon .card-gem {
+  background: #5fb4ff;
+}
+
+.card.rarity-rare .card-gem {
+  background: #ffc94a;
 }
 
 .card.up {
@@ -228,6 +240,7 @@ button.danger {
   font-weight: 700;
   font-size: 12px;
   padding-left: 20px;
+  padding-right: 8px;
   min-height: 18px;
   display: flex;
   align-items: center;
@@ -345,6 +358,10 @@ button.danger {
 }
 .tile.ev-chest {
   border-color: #7fe08a;
+}
+
+.tile.visited {
+  opacity: 0.7;
 }
 
 .tile.done,

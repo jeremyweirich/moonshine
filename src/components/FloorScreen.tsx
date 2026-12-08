@@ -39,7 +39,7 @@ export function FloorScreen({ run, onOpen, onNext }: { run: RunState; onOpen: (i
           }
           const ev = EVENTS[node.kind];
           return (
-            <button key={i} className={`tile event ev-${node.kind} ${node.done ? "done" : ""}`} disabled={node.done} onClick={() => onOpen(i)}>
+            <button key={i} className={`tile event ev-${node.kind} ${node.done ? "visited" : ""}`} onClick={() => onOpen(i)}>
               <span className="tile-kind">Event</span>
               <span className="tile-name">{ev.name}</span>
               <span className="tile-line">{ev.line}</span>

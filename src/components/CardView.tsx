@@ -35,6 +35,7 @@ export function CardView({ card, lv, upgraded, dim, className = "", style, onCli
       {...pointer}
     >
       <div className="card-cost">{l.unplayable ? "–" : l.cost}</div>
+      {def.rarity !== "starter" && <div className="card-gem" title={def.rarity} />}
       <div className="card-name">{name}</div>
       {hero && (
         <div className="card-stats">

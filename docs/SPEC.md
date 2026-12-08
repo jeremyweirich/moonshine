@@ -46,7 +46,7 @@ Final boss fight
 End screen (fights lost, gold earned, final deck, seed)
 ```
 
-- Each floor shows 4 nodes: 3 events and 1 fight, done in any order. The fight is mandatory. Each event must be opened, but once it's open it can be closed without taking anything, and then it counts as done. The floor is cleared when the fight is won and all 3 events have been opened.
+- Each floor shows 4 nodes: 3 events and 1 fight, done in any order. The fight is mandatory. Each event must be opened, but once it's open it can be closed without taking anything, and then it counts as done. Events can be left and reopened any number of times until the floor is left (e.g. upgrade a card, win the fight, come back with the gold and pay for more); a reopened event keeps its offers and what was already taken, bought or used there. The floor is cleared when the fight is won and all 3 events have been opened.
 - Events on a floor never repeat.
 - Islands differ only by number scaling (enemy stats, gold, shop rarity) in the skeleton. The theme names (sunset / clouds / astral) appear only as a label and background color.
 - The player has **HP** (§5.6). Losing a fight never ends the run: the game resets to the moment just before that fight started, and the player tries again.
@@ -118,6 +118,8 @@ From top to bottom:
 4. **Hero row**: up to 4 heroes, side by side, directly below the enemies. Same stat line.
 5. **Bottom bar**: draw pile count (tap to view), player HP bar, actions left, and the **End Turn** button. Discard and exhaust counts are tappable too.
 6. **Hand**: cards fanned along the bottom edge, overlapping when there are many. Each card shows cost, name, short text and category.
+
+Cards show rarity as a small gem in the top-right corner (grey common, blue uncommon, gold rare; none on starter cards). A green name means upgraded.
 
 Units are plain colored boxes with a name for now (heroes one color, enemies another, boss and goblin outlined).
 
@@ -214,8 +216,8 @@ Heroes: Knight, Squire and Priest from §6.1. Equipment: Sword and Shield. Plus 
 | **Recruit** | Choose 1 of 3 heroes, free. Rarity weighted by island. Appears on floors 1 and 3 of every island (so twice per island). |
 | **Card shop** | 3 cards for sale; rarity weighted by island. |
 | **Equipment shop** | 3 equipment cards for sale. With only Sword and Shield in the pool, offers can repeat. |
-| **Blacksmith** | Upgrade cards (not heroes). Only upgradable cards are shown; tap one to upgrade it. The first upgrade at each visit is free. After that, each paid upgrade costs 20, then 40, 60, … (+20 each time). The price climbs across the whole run, and free upgrades don't raise it. Example: visit 1 is free, then 20. Visit 2 is free, then 40, then 60. Visit 3 is free, then 80. |
-| **Tavern** | Remove cards. Same rule: the first removal at each visit is free, then 70, 100, 130, … (+30 per paid removal, across the run). |
+| **Blacksmith** | Upgrade cards (not heroes). Only upgradable cards are shown; tap one to upgrade it. The first upgrade at each blacksmith is free (leaving and coming back to the same one doesn't give another). After that, each paid upgrade costs 20, then 40, 60, … (+20 each time). The price climbs across the whole run, and free upgrades don't raise it. Example: visit 1 is free, then 20. Visit 2 is free, then 40, then 60. Visit 3 is free, then 80. |
+| **Tavern** | Remove cards. Same rule: the first removal at each tavern is free, then 70, 100, 130, … (+30 per paid removal, across the run). |
 | **Chest** | Choose 1 of 3 cards for free (or skip). |
 
 Each floor draws 3 distinct events from this pool (Recruit forced on floors 1 and 3).

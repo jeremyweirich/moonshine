@@ -38,7 +38,7 @@ Match `jeremyweirich/spider` (and `muster`):
 ## 3. Run structure
 
 ```
-Start (Ox only, no class select screen)
+Title screen → spirit select (12 spirits; only Ox is playable so far)
 Island 1: floors 1–4
 Island 2: floors 5–8
 Island 3: floors 9–12
@@ -143,6 +143,8 @@ Units are plain colored boxes with a name for now (heroes one color, enemies ano
 - Attack order shown as a small number over each unit during the phases.
 
 ### 5.10 Event and floor screens
+
+- **Title and spirit select** follow the round 4 art direction (`docs/art/round4/`): night sky with the twelve masks as faint constellations and "ZODIAC" in stars, then a parchment 3×4 grid of watercolor masks with the picked spirit's name, complexity (1–3 stars) and blurb. Both are drawn on a fixed 390×844 stage scaled to fit the screen. Masks are `BeastMask` (data in `src/data/beasts.ts`). Spirits other than Ox show placeholder text and can't begin a run yet. A `?seed=` applies to the first run started from the page.
 
 - **Floor screen**: the floor's 4 nodes shown as 4 tall tiles in a row (3 events and the fight), each with a name and one line of text. Done nodes are greyed out. Tap one to enter it.
 - **Event screen**: a panel over the floor screen with the event's offers side by side (e.g. 3 cards) and a button under each (Buy 50g / Take / Upgrade / Remove), plus a close button that leaves the event.

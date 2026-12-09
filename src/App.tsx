@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { ClassSelect } from "./components/ClassSelect";
+import { TitleScreen } from "./components/TitleScreen";
 import { CardList, CardDetail, DebugPanel, DeckDialog, FightOver, GearDialog, Menu, UnitDetail } from "./components/Dialogs";
 import { FightScreen, type Pile } from "./components/FightScreen";
 import { EndScreen, EventPanel, FloorScreen } from "./components/FloorScreen";
@@ -38,11 +40,15 @@ type Dialog =
   | { k: "gear"; heroUid: number }
   | { k: "menu" };
 
-function initialSeed(): number {
+/** The `?seed=` in the address, if any. */
+function seedParam(): number | undefined {
   const param = new URLSearchParams(location.search).get("seed");
   const n = param === null ? NaN : Number(param);
-  return Number.isFinite(n) ? n : randomSeed();
+  return Number.isFinite(n) ? n : undefined;
 }
+
+/** Before a run: the title, then the spirit select. */
+type Front = "title" | "select" | null;
 
 function loadSpeed(): number {
   const s = read("speed");
@@ -52,7 +58,10 @@ function loadSpeed(): number {
 const speedLabel = (s: number) => (s ? `${s}x` : "instant");
 
 export function App() {
-  const [run, setRun] = useState<RunState>(() => newRun(initialSeed()));
+  const [front, setFront] = useState<Front>("title");
+  // The first run of the page uses `?seed=` if given; later ones are random.
+  const [pendingSeed, setPendingSeed] = useState(seedParam);
+  const [run, setRun] = useState<RunState>(() => newRun(pendingSeed ?? 1));
   const [anim, setAnim] = useState<{ steps: Step[]; i: number } | null>(null);
   const [speed, setSpeed] = useState(loadSpeed);
   const [dialogs, setDialogs] = useState<Dialog[]>([]);
@@ -83,6 +92,14 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const startRun = () => {
+    setRun(newRun(pendingSeed ?? randomSeed()));
+    setPendingSeed(undefined);
+    setAnim(null);
+    setDialogs([]);
+    setFront(null);
+  };
+
   const cycleSpeed = () => {
     const i = TUNING.speeds.indexOf(speed as (typeof TUNING.speeds)[number]);
     const next = TUNING.speeds[(i + 1) % TUNING.speeds.length];
@@ -97,6 +114,9 @@ export function App() {
   const hp = fight ? (step ? step.view.playerHp : fight.playerHp) : run.maxHp;
   const theme = ISLANDS[island - 1];
   const fightOver = fight && !anim && fight.status !== "player";
+
+  if (front === "title") return <TitleScreen onBegin={() => setFront("select")} />;
+  if (front === "select") return <ClassSelect onBegin={startRun} onBack={() => setFront("title")} />;
 
   return (
     <div className="app" style={{ "--bg-1": theme.bg1, "--bg-2": theme.bg2 } as CSSProperties}>
@@ -131,7 +151,7 @@ export function App() {
             }}
           />
         ) : run.screen === "end" ? (
-          <EndScreen run={run} onNew={() => setRun(newRun(randomSeed()))} onCard={(card) => open({ k: "card", card })} />
+          <EndScreen run={run} onNew={() => setFront("title")} onCard={(card) => open({ k: "card", card })} />
         ) : (
           <FloorScreen run={run} onOpen={(i) => apply(openNode(run, i))} onNext={() => setRun(nextFloor(run))} />
         )}
@@ -168,9 +188,10 @@ export function App() {
               closeTop();
             }}
             onNewRun={() => {
-              setRun(newRun(randomSeed()));
               setAnim(null);
               setDialogs([]);
+              setDebug(false);
+              setFront("select");
             }}
             onClose={closeTop}
           />

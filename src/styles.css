@@ -1291,3 +1291,344 @@ h3.sub {
 .debug option {
   background: #222;
 }
+
+/* ---------- art direction round 4: stage, title, spirit select ---------- */
+
+.stage-fit {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage-box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 390px;
+  height: 844px;
+  overflow: hidden;
+  transform-origin: center;
+  font-family: "IM Fell English", Georgia, serif;
+}
+
+.beast-mask {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.title-stage {
+  background: #e6d6b2;
+  color: #ebddbc;
+}
+
+.title-sky {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+@keyframes title-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes title-glint {
+  0%,
+  78%,
+  100% {
+    transform: scale(0) rotate(0deg);
+    opacity: 0;
+  }
+  88% {
+    transform: scale(1) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+@keyframes title-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes title-drift {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+
+.title-star {
+  position: absolute;
+  border-radius: 50%;
+  animation: title-twinkle 3s ease-in-out infinite;
+}
+
+.title-glint {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: title-glint 4.5s ease-in-out infinite;
+}
+
+.title-dot {
+  animation: title-pulse 3.2s ease-in-out infinite;
+}
+
+.title-drift,
+.title-drift2 {
+  transform-box: view-box;
+  transform-origin: 195px 1662px;
+  animation: title-drift 70s ease-in-out infinite alternate;
+}
+
+.title-drift2 {
+  animation-duration: 50s;
+  animation-direction: alternate-reverse;
+}
+
+.title-mask {
+  position: absolute;
+  width: 66px;
+  height: 66px;
+  transition:
+    opacity 1.6s ease,
+    transform 1.6s ease;
+}
+
+.title-word {
+  position: absolute;
+  left: 0;
+  top: 190px;
+  width: 390px;
+  display: flex;
+  justify-content: center;
+}
+
+.title-word svg {
+  width: 350px;
+  height: 116px;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px rgba(236, 190, 90, 0.55));
+}
+
+.title-begin {
+  position: absolute;
+  left: 0;
+  top: 780px;
+  width: 390px;
+  display: flex;
+  justify-content: center;
+}
+
+.parchment-btn,
+.ink-btn {
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 22px;
+  border-radius: 6px;
+  min-height: 48px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.parchment-btn {
+  color: #2a1e16;
+  background: #eadbb6;
+  border: 1.5px solid #2a1e16;
+  outline: 2px solid #eadbb6;
+  padding: 10px 26px;
+  box-shadow:
+    0 0 18px rgba(234, 219, 182, 0.35),
+    0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.ink-btn {
+  color: #f3e6c8;
+  background: #2e3a5e;
+  border: 1.5px solid #f3e6c8;
+  outline: 2px solid #2e3a5e;
+  padding: 8px 24px;
+  box-shadow: 0 4px 12px rgba(20, 20, 40, 0.35);
+}
+
+.ink-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.select-stage {
+  box-sizing: border-box;
+  padding: 30px 16px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: radial-gradient(ellipse at 50% 40%, #efe3c6 0%, #e2d0a9 60%, #bfa06c 100%);
+  color: #1e1612;
+}
+
+.select-paper {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.select-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.select-tile {
+  position: relative;
+  height: 134px;
+  padding: 6px 4px 8px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: inherit;
+  color: #1e1612;
+  transition: scale 0.25s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.select-tile.on {
+  background: rgba(62, 82, 126, 0.12);
+}
+
+.select-tile:active {
+  scale: 0.96;
+}
+
+.select-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.select-mask {
+  position: relative;
+  width: 96px;
+  height: 96px;
+}
+
+.select-name {
+  position: relative;
+  font-size: 17px;
+}
+
+/* The red wax seal on the picked tile. */
+.select-seal {
+  position: absolute;
+  right: 2px;
+  top: -4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 35%, #b4443c 0%, #8e2a26 60%, #6a1c18 100%);
+  box-shadow: 0 2px 4px rgba(60, 10, 5, 0.4);
+}
+
+.select-detail {
+  position: relative;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 14px 18px;
+}
+
+.select-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.select-title {
+  font-size: 28px;
+}
+
+.select-complexity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-style: italic;
+  font-size: 14px;
+  color: #4a3a2e;
+}
+
+.select-stars {
+  display: flex;
+  gap: 2px;
+}
+
+.select-stars svg {
+  width: 18px;
+  height: 18px;
+}
+
+.select-blurb {
+  position: relative;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: #3a2c22;
+}
+
+.select-actions {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.select-back {
+  font-family: inherit;
+  font-style: italic;
+  font-size: 17px;
+  color: #4a3a2e;
+  background: none;
+  border: none;
+  padding: 10px 4px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-star,
+  .title-glint,
+  .title-dot,
+  .title-drift,
+  .title-drift2 {
+    animation: none;
+  }
+  .title-glint {
+    opacity: 0;
+  }
+  .title-mask {
+    transition: none;
+  }
+}

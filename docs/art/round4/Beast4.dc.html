@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zodiac beast mask, round 4</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; height: 100%">
+<svg viewBox="-5 -5 110 110" aria-hidden="true" style="width: 100%; height: 100%; display: block; overflow: visible; filter: {{glow}}">
+<defs>
+<filter id="b4-wash" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="4" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="d"></feDisplacementMap><feGaussianBlur in="d" stdDeviation="0.6"></feGaussianBlur></filter>
+<filter id="b4-rough" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="2" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="1.1" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap></filter>
+<filter id="b4-blot" x="-60%" y="-60%" width="220%" height="220%"><feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="4" seed="9" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="24" xChannelSelector="R" yChannelSelector="G" result="d"></feDisplacementMap><feGaussianBlur in="d" stdDeviation="1.4"></feGaussianBlur></filter>
+<filter id="b4-glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="b"></feGaussianBlur><feMerge><feMergeNode in="b"></feMergeNode><feMergeNode in="b"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge></filter>
+</defs>
+<g transform="{{tilt}}" stroke-linecap="round" stroke-linejoin="round">
+<sc-for list="{{fills}}" as="s" hint-placeholder-count="8">
+<path d="{{s.d}}" transform="{{s.t}}" fill="{{s.fill}}" opacity="{{s.op}}" filter="{{s.f}}"></path>
+</sc-for>
+<sc-for list="{{strokes}}" as="s" hint-placeholder-count="8">
+<path d="{{s.d}}" transform="{{s.t}}" fill="none" stroke="{{s.stroke}}" stroke-width="{{s.sw}}" opacity="{{s.op}}" filter="url(#b4-rough)"></path>
+</sc-for>
+<sc-for list="{{eyes}}" as="e" hint-placeholder-count="2">
+<path d="{{e.d}}" transform="{{e.t}}" fill="{{e.c}}" filter="url(#b4-glow)"></path>
+</sc-for>
+</g>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["rat","ox","tiger","rabbit","dragon","snake","horse","goat","monkey","rooster","dog","pig"],"default":"tiger"},"look":{"editor":"enum","options":["ink","astral"],"default":"ink"},"$preview":{"width":240,"height":240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const M = 'matrix(-1 0 0 1 100 0)';
+    const P = (r, d) => [[r, d], [r, d, M]];
+    const C = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+    const G = '#E0A93C', R = '#8E2A26';
+    const B = {
+      rat: { ey: 52, eye: R, s: [...P('wash', 'M30 42L12 20L16 7L22 16L20 22L28 18L38 38Z'), ['wash', 'M50 92L30 52L26 36L40 40L50 34L60 40L74 36L70 52Z'], ['red', 'M48.5 40L51.5 40L51 70L49 70Z'], ...P('line', 'M36 70L8 64M38 74L10 78'), ['ink', 'M46 86L54 86L50 92Z']] },
+      ox: { ey: 54, eye: G, s: [...P('bone', 'M30 42C14 40 6 30 4 12C12 24 22 30 36 34Z'), ['wash', 'M50 90L34 80L28 56L22 44L36 38L50 40L64 38L78 44L72 56L66 80Z'], ['red', 'M50 44L55 54L50 64L45 54Z'], ['gline', 'M45 84a5 5 0 1 0 10 0'], ...P('line', 'M40 76L44 78')] },
+      tiger: { ey: 52, eye: G, s: [...P('wash', 'M27 50L9 45L18 54L5 59L19 62L9 70L27 68Z'), ...P('wash', 'M31 40L13 29L21 45Z'), ...P('red', 'M28 40L18 33L22 42Z'), ['wash', 'M50 92L34 87L26 73L24 55L28 41L38 33L50 31L62 33L72 41L76 55L74 73L66 87Z'], ['bone', 'M37 66C41 61 59 61 63 66C65 72 58 77 50 77C42 77 35 72 37 66Z'], ['ink', 'M50 31L47 40L50 44L53 40Z'], ...P('ink', 'M36 35L45 39.5L38 41Z'), ...P('ink', 'M24 56L37 58.5L25 61.5Z'), ...P('ink', 'M26 66L35 66.5L27 70.5Z'), ...P('ink', 'M28.5 44.5L46.5 50.5L46 47.5L31 42.5Z'), ['ink', 'M45 62.5L55 62.5L50 67.5Z'], ['line', 'M46 57.5Q50 55.5 54 57.5M44.5 60Q50 58 55.5 60'], ['red', 'M38 77C42 73.5 58 73.5 62 77C60 85 56 90 50 90C44 90 40 85 38 77Z'], ['line', 'M38 77C42 73.5 58 73.5 62 77C60 85 56 90 50 90C44 90 40 85 38 77Z'], ...P('bone', 'M40.5 76.5L42.8 87.5L45.2 77Z'), ...P('bone', 'M44.5 89L45.6 84.5L47 89Z'), ...P('line', 'M37 70L19 67.5M37 73L21 76.5')] },
+      rabbit: { ey: 56, eye: R, s: [['wash', 'M40 40L30 4L36 1L39 14L36 16L41 20L46 36Z'], ['wash', 'M60 40L74 6L79 10L62 38Z'], ['wash', 'M50 92L38 78L32 56L36 40L50 36L64 40L68 56L62 78Z'], ['gold', 'M45 46A6 6 0 1 0 55 46A4.6 4.6 0 1 1 45 46Z'], ...P('line', 'M38 72L20 70'), ['ink', 'M47 74L53 74L50 78Z'], ...P('red', 'M34 62L40 74L37 74Z')] },
+      dragon: { ey: 53, eye: G, s: [...P('back', 'M30 46C16 40 6 46 1 58C7 55 11 57 13 61C6 65 6 73 2 80C10 76 16 76 18 80C18 72 24 68 30 64Z'), ...P('bone', 'M38 39C34 29 30 19 25 7C28 8 30 10 31 13C33 18 36 25 43 35Z'), ...P('bone', 'M32 24C27 22 22 21 16 17C20 22 26 25 33 27Z'), ...P('bone', 'M29.5 15C25 13 22 10 19.5 4.5C23.5 7.5 27 9.5 30.5 11.5Z'), ['wash', 'M50 97C44 97 38 93 36 87C34 79 32 73 28 65C24 57 26 47 34 41C40 37 46 37 50 39C54 37 60 37 66 41C74 47 76 57 72 65C68 73 66 79 64 87C62 93 56 97 50 97Z'], ['red', 'M50 39C47 43 47 47 50 51C53 47 53 43 50 39Z'], ...P('gold', 'M27 47C33 42 41 42 46 46.5C40 45.5 34 46.5 28 50.5Z'), ['line', 'M43 59Q46.5 57 50 59Q53.5 57 57 59M45 65Q50 63 55 65'], ...P('ink', 'M42.5 83C43.5 80.5 46 80.5 46.8 83C45.5 84.2 43.8 84.2 42.5 83Z'), ...P('gline', 'M39 85C30 87 21 83 13 89C7 93 5 98 9 101'), ...P('gline', 'M41.5 89C36 95 29 97 23 101'), ...P('bone', 'M42 90L43.4 95.5L44.8 90.3Z')] },
+      snake: { ey: 50, eye: R, s: [['back', 'M50 98L14 72L8 40L24 20L50 12L76 20L92 40L86 72Z'], ['wash', 'M50 90L30 66L26 46L38 30L50 26L62 30L74 46L70 66Z'], ['rline', 'M36 36L50 43L64 36M40 28L50 34L60 28'], ['rline', 'M50 80L50 92M50 92L45 98M50 92L55 98']] },
+      horse: { ey: 46, eye: G, s: [['red', 'M58 26C70 18 82 26 92 16C88 32 78 36 66 40Z'], ['red', 'M62 36C76 34 84 44 96 40C88 56 76 54 66 50Z'], ...P('wash', 'M40 32L33 8L47 26Z'), ['wash', 'M50 96L40 92L36 70L34 46L40 30L50 26L60 30L66 46L64 70L60 92Z'], ...P('line', 'M44 86L45 90'), ['bone', 'M48 32L50 22L52 32L50 40Z']] },
+      goat: { ey: 54, eye: G, s: [...P('bone', 'M38 38C26 28 12 32 10 46C10 56 20 58 24 50C18 50 16 44 20 40C26 36 32 40 40 44Z'), ...P('wash', 'M34 52L12 57L34 60Z'), ['wash', 'M42 78L50 99L58 78Z'], ['wash', 'M50 88L38 76L34 52L38 38L50 34L62 38L66 52L62 76Z'], ['red', 'M50 41L52.5 47L50 50L47.5 47Z'], ['ink', 'M47 78L53 78L50 82Z']] },
+      monkey: { ey: 52, eye: G, s: [...P('wash', 'M27 50L13 45L15 63L29 60Z'), ['wash', 'M50 88L32 80L26 60L28 40L40 30L50 28L60 30L72 40L74 60L68 80Z'], ['red', 'M50 56L40 59L38 73L50 83L62 73L60 59Z'], ['line', 'M32 46L50 50L68 46'], ...P('bone', 'M42 76L43.5 84L45.5 77Z')] },
+      rooster: { ey: 48, eye: R, s: [['back', 'M50 98L20 84L14 60L22 66L18 44L32 52L50 40L68 52L82 44L78 66L86 60L80 84Z'], ['red', 'M38 36L33 17L42 26L46 9L52 24L60 11L61 26L69 19L62 36Z'], ['wash', 'M50 82L36 70L32 50L38 36L50 32L62 36L68 50L64 70Z'], ['red', 'M46 72L41 93L51 84Z'], ['gold', 'M41 56L59 56L50 80L48 70Z']] },
+      dog: { ey: 50, eye: G, s: [...P('wash', 'M30 42L25 12L43 34Z'), ['wash', 'M50 94L42 88L36 72L28 58L26 42L36 34L50 34L64 34L74 42L72 58L64 72L58 88Z'], ...P('red', 'M31 38L28.5 21L38 33Z'), ['line', 'M50 68L50 82'], ['ink', 'M45 84L55 84L50 89Z'], ...P('bone', 'M44 88L45 94L47 88Z')] },
+      pig: { ey: 54, eye: R, s: [...P('wash', 'M30 40L16 24L22 47Z'), ['red', 'M43 35L50 20L57 35Z'], ['wash', 'M50 90L30 82L24 60L26 42L38 34L50 34L62 34L74 42L76 60L70 82Z'], ['ink', 'M42 70L58 70L61 81L39 81Z'], ...P('bone', 'M38 76C30 74 25 65 27 56C31 65 36 69 42 70Z'), ['rline', 'M60 40L69 60']] }
+    };
+    const TINT = { rat: '#6E6A80', ox: '#7A5A44', tiger: '#B8742E', rabbit: '#8F93A8', dragon: '#3F7A6E', snake: '#5E7A4A', horse: '#6B4A3A', goat: '#A89A7E', monkey: '#7A5638', rooster: '#8E4A2E', dog: '#55596E', pig: '#9A6A62' };
+    const kinds = Object.keys(B);
+    const kind = B[this.props.kind] ? this.props.kind : 'tiger';
+    const astral = this.props.look === 'astral';
+    const b = B[kind];
+    const tint = TINT[kind];
+    const smooth = (d, k) => {
+      if (!/^M[^MCQA]*Z$/.test(d)) return d;
+      const n = d.replace(/[MZ]/g, '').split('L').map((p) => p.trim().split(/[\s,]+/).map(Number));
+      if (n.length < 3) return d;
+      const L = n.length, f = (v) => Math.round(v * 100) / 100;
+      let out = `M${n[0][0]} ${n[0][1]}`;
+      for (let i = 0; i < L; i++) {
+        const p0 = n[(i - 1 + L) % L], p1 = n[i], p2 = n[(i + 1) % L], p3 = n[(i + 2) % L];
+        out += `C${f(p1[0] + (p2[0] - p0[0]) * k)} ${f(p1[1] + (p2[1] - p0[1]) * k)} ${f(p2[0] - (p3[0] - p1[0]) * k)} ${f(p2[1] - (p3[1] - p1[1]) * k)} ${p2[0]} ${p2[1]}`;
+      }
+      return out + 'Z';
+    };
+    const SOFT = { wash: 0.13, back: 0.15, red: 0.12, ink: 0.1 };
+    const ink = '#2A1E16', star = '#DCE8FF';
+    const role = astral ? {
+      wash: { fill: '#9FB8FF', op: 0.07, stroke: star, sw: 0.9 },
+      back: { fill: '#9FB8FF', op: 0.04, stroke: star, sw: 0.6 },
+      red: { stroke: star, sw: 0.6 },
+      bone: { fill: '#DCE8FF', op: 0.08, stroke: star, sw: 0.8 },
+      gold: { stroke: star, sw: 0.7 },
+      ink: { fill: star, op: 0.35 },
+      line: { stroke: star, sw: 0.7 },
+      rline: { stroke: star, sw: 0.7 },
+      gline: { stroke: star, sw: 0.7 }
+    } : {
+      wash: { fill: tint, op: 0.58, stroke: ink, sw: 0.9, pool: true, glaze: true },
+      back: { fill: tint, op: 0.26, stroke: ink, sw: 0.6 },
+      red: { fill: R, op: 0.62 },
+      bone: { fill: '#EDE2C8', op: 0.92, stroke: ink, sw: 0.8 },
+      gold: { fill: G, op: 0.9, stroke: ink, sw: 0.7 },
+      ink: { fill: ink, op: 0.82 },
+      line: { stroke: ink, sw: 0.85 },
+      rline: { stroke: R, sw: 1.3 },
+      gline: { stroke: G, sw: 1.8 }
+    };
+    const fills = astral ? [{ d: C(50, 54, 36), t: '', fill: '#7F9BFF', op: 0.1, f: 'url(#b4-blot)' }] : [
+      { d: C(46, 52, 42), t: '', fill: '#3E527E', op: 0.15, f: 'url(#b4-blot)' },
+      { d: C(58, 62, 30), t: '', fill: tint, op: 0.16, f: 'url(#b4-blot)' }
+    ];
+    const strokes = [];
+    const lates = [];
+    b.s.forEach(([r, d0, t]) => {
+      const p = role[r];
+      const d = SOFT[r] ? smooth(d0, SOFT[r]) : d0;
+      t = t || '';
+      if (p.fill) fills.push({ d, t, fill: p.fill, op: p.op, f: 'url(#b4-wash)' });
+      if (p.glaze) {
+        lates.push({ d, t: t + ' translate(50 56) scale(0.86) translate(-50 -52)', fill: '#1E1830', op: 0.16, f: 'url(#b4-wash)' });
+        lates.push({ d, t: t + ' translate(50 50) scale(0.5) translate(-50 -64)', fill: '#FFF6E0', op: 0.18, f: 'url(#b4-blot)' });
+      }
+      if (p.pool) strokes.push({ d, t, stroke: tint, sw: 2.6, op: 0.5 });
+      if (p.stroke) strokes.push({ d, t, stroke: p.stroke, sw: p.sw, op: 0.9 });
+    });
+    const ey = b.ey;
+    const eyeD = `M30 ${ey - 4}Q38 ${ey - 4} 45 ${ey + 1}Q38 ${ey + 3.2} 32 ${ey + 2}Q29.5 ${ey} 30 ${ey - 4}Z`;
+    const pupilD = `M38.4 ${ey - 2}Q39.1 ${ey} 38.4 ${ey + 2.2}Q37.7 ${ey} 38.4 ${ey - 2}Z`;
+    const ec = astral ? '#FFF4D0' : b.eye;
+    const eyes = [{ d: eyeD, t: '', c: ec }, { d: eyeD, t: M, c: ec }];
+    if (!astral) eyes.push({ d: pupilD, t: '', c: '#1A120C' }, { d: pupilD, t: M, c: '#1A120C' });
+    const tilt = '';
+    const glow = astral ? 'drop-shadow(0 0 1.5px rgba(200,220,255,0.9)) drop-shadow(0 0 7px rgba(130,160,255,0.55))' : 'none';
+    return { fills: fills.concat(lates), strokes, eyes, tilt, glow };
+  }
+}
+</script>
+</body>
+</html>

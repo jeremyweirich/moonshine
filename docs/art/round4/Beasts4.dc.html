@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zodiac beasts, round 4</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1220px; height: 680px; position: relative; overflow: hidden; box-sizing: border-box; padding: 48px 56px; display: flex; flex-direction: column; gap: 28px; background: radial-gradient(ellipse at 45% 40%, #EFE3C6 0%, #E4D3AE 55%, #C9AE80 100%); font-family: 'IM Fell English', Georgia, serif; color: #1E1612">
+<svg aria-hidden="true" width="1220" height="680" style="position: absolute; left: 0; top: 0; opacity: 0.35; mix-blend-mode: multiply; pointer-events: none">
+<filter id="b4s-grain"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="5"></feTurbulence><feColorMatrix values="0 0 0 0 0.45  0 0 0 0 0.32  0 0 0 0 0.2  0 0 0 0.9 0"></feColorMatrix></filter>
+<filter id="b4s-stain"><feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="3" seed="12"></feTurbulence><feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.33  0 0 0 0 0.15  0 0 0 1.4 -0.55"></feColorMatrix></filter>
+<filter id="b4s-wash" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.01" numOctaves="4" seed="6" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="60" xChannelSelector="R" yChannelSelector="G" result="d"></feDisplacementMap><feGaussianBlur in="d" stdDeviation="3"></feGaussianBlur></filter>
+<circle cx="90" cy="60" r="260" fill="#3E527E" opacity="0.35" filter="url(#b4s-wash)"></circle>
+<circle cx="1150" cy="620" r="300" fill="#B8742E" opacity="0.3" filter="url(#b4s-wash)"></circle>
+<rect width="1220" height="680" filter="url(#b4s-grain)"></rect>
+<rect width="1220" height="680" filter="url(#b4s-stain)"></rect>
+</svg>
+<div style="position: relative; display: flex; align-items: baseline; gap: 18px">
+<h1 style="margin: 0; font-weight: 400; font-size: 40px; letter-spacing: 0.01em">The Twelve, fallen from the sky</h1>
+</div>
+<p style="position: relative; margin: -16px 0 0 4px; font-style: italic; font-size: 18px; color: #4A3A2E">Pen-and-watercolor spirit masks, softened: smoother shapes, finer lines, layered glazes.</p>
+<div style="position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 26px; column-gap: 12px">
+<sc-for list="{{beasts}}" as="b" hint-placeholder-count="12">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; transform: translateY({{b.dy}}px)">
+<div style="width: 160px; height: 160px"><dc-import name="Beast4" kind="{{b.kind}}" look="ink" hint-size="160px,160px"></dc-import></div>
+<div style="display: flex; align-items: baseline; gap: 8px">
+<span style="font-size: 21px">{{b.name}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1220,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const kinds = ['rat', 'ox', 'tiger', 'rabbit', 'dragon', 'snake', 'horse', 'goat', 'monkey', 'rooster', 'dog', 'pig'];
+    const names = ['Rat', 'Ox', 'Tiger', 'Rabbit', 'Dragon', 'Snake', 'Horse', 'Goat', 'Monkey', 'Rooster', 'Dog', 'Pig'];
+    const dy = [6, -8, 10, -4, 2, -10, -6, 8, -2, 12, -8, 4];
+    const rot = [-2, 1.5, -1, 2.5, -1.5, 1, 2, -2.5, 1, -1, 2, -1.5];
+    return { beasts: kinds.map((kind, i) => ({ kind, name: names[i], dy: dy[i], rot: rot[i] })) };
+  }
+}
+</script>
+</body>
+</html>

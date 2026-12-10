@@ -232,7 +232,11 @@ A debug panel (toggle with `` ` ``): add gold, add any card, set HP, win current
 
 ## 10. Cut from the skeleton (keep for later)
 
-Class select and other zodiac classes · art, theming, island variants · path forks on islands 2–3 · Mystic (transform) · Blessings · the free-promotion event, hero selling, and per-island recruit variants · recruit rerolls · chest variants (reroll, yes/no) · island- and act-specific events · hand bias for hands 2–3 · final money sink · scoring · status cards · saving a run in progress.
+Playable zodiac classes other than Ox (the select screen exists) · art and theming beyond the title and select screens, island variants · path forks on islands 2–3 · Mystic (transform) · Blessings · the free-promotion event, hero selling, and per-island recruit variants · recruit rerolls · chest variants (reroll, yes/no) · island- and act-specific events · hand bias for hands 2–3 · final money sink · scoring · status cards · saving a run in progress.
+
+### 10.1 Deferred work (noted, not started)
+
+- **Fit the title and spirit select to the real screen.** Both are drawn on a fixed 390×844 stage (`Stage.tsx`) and scaled uniformly, so other screen shapes get letterbox bars and small phones get everything shrunk. Do it properly: lay the screens out against the actual viewport (sky/cloud/earth bands as proportions of the height, the select grid and detail panel flowing to fill it), respect safe-area insets, and keep the 390×844 look as the reference size.
 
 ## 11. Tests
 

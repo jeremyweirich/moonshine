@@ -198,7 +198,7 @@ describe("Dawn", () => {
     expect(state.exhaust.map((c) => c.uid)).toContain(second.uid);
   });
 
-  it("Astral Blessing: Frenzy attacks twice", () => {
+  it("Astral Blessing: Flurry attacks twice", () => {
     let s = placeHeroes(fight([{ round: 1, enemyId: "shell" }, bossAt(9)]), card("knight"));
     s = cast(s, card("astralBlessing", true), onHero(s, 0));
     expect(s.heroes[0].attacks).toBe(2);

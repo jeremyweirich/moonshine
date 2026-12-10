@@ -38,8 +38,8 @@ function effectText(e: Effect, target: string): string {
       return [e.atk ? `${sign(e.atk)} attack` : "", e.hp ? `${sign(e.hp)} HP` : ""].filter(Boolean).join(", ") + ".";
     case "grant":
       return `It gains “${abilityText(e.ability)}”`;
-    case "frenzy":
-      return `${cap(target)} gets Frenzy (attacks twice).`;
+    case "flurry":
+      return `${cap(target)} gets Flurry (attacks twice).`;
     case "triggerDawn":
       return `Trigger ${e.all ? "every hero's" : `${target}'s`} Dawn effects${times(e.times, e.x)}.`;
     case "afterDawn":

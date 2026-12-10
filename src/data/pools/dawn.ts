@@ -69,9 +69,9 @@ export const DAWN_POOL: CardDef[] = [
   card("daybreak", "Daybreak", "uncommon", { cost: 1, effects: [{ k: "triggerDawn", all: true, times: 1 }] }, { keep: true }),
   // Its effect lasts the rest of the fight, so the card itself is spent.
   card("secondSunrise", "Second Sunrise", "rare", { cost: 1, exhaust: true, effects: [{ k: "duskDawn" }] }, undefined, { unique: true }),
-  card("astralBlessing", "Astral Blessing", "rare", { cost: 4, target: "ally", effects: [{ k: "frenzy" }, { k: "grant", ability: dawn(buff(2, 2)) }] }, {
+  card("astralBlessing", "Astral Blessing", "rare", { cost: 4, target: "ally", effects: [{ k: "flurry" }, { k: "grant", ability: dawn(buff(2, 2)) }] }, {
     cost: 3,
-    effects: [{ k: "frenzy" }, { k: "grant", ability: dawn(buff(4, 4)) }],
+    effects: [{ k: "flurry" }, { k: "grant", ability: dawn(buff(4, 4)) }],
   }),
   card("endlessSunrise", "Endless Sunrise", "rare", { cost: 0, x: true, exhaust: true, effects: [{ k: "triggerDawn", all: true, times: 0, x: true }] }, {
     effects: [{ k: "triggerDawn", all: true, times: 1, x: true }],

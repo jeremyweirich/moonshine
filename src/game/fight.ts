@@ -551,10 +551,10 @@ function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst
         ctx.emit({ t: "gain", uid: unit.uid, text: abilityName(e.ability) });
       }
       break;
-    case "frenzy":
+    case "flurry":
       if (alive) {
         unit.attacks = Math.max(unit.attacks, 2);
-        ctx.emit({ t: "gain", uid: unit.uid, text: "Frenzy" });
+        ctx.emit({ t: "gain", uid: unit.uid, text: "Flurry" });
       }
       break;
     case "triggerDawn": {

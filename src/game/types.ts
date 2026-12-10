@@ -15,7 +15,7 @@ export type Effect =
   | { k: "equip"; atk: number; hp: number }
   /** The target gains an ability for the rest of the fight (equipment: while it's attached). */
   | { k: "grant"; ability: Ability }
-  | { k: "frenzy" }
+  | { k: "flurry" }
   /** Triggers the Dawn effects of the target ally, or of every ally. `x`: X times (plus `times`). */
   | { k: "triggerDawn"; all: boolean; times: number; x?: boolean }
   /** Once this many more Dawn effects have triggered: draw, or the target ally attacks. */

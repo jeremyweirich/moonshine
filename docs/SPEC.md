@@ -171,7 +171,7 @@ The design docs give hero stats as low/med/high: **2 / 5 / 10**, for attack and 
   - "Dawn effects this turn" count from the start of the round, so they include the start-of-turn ones.
   - Loop guard: while a hero's Dawn effects are resolving, they can't be triggered again. Two promoted Crow Conductors side by side trigger each other once, not forever.
 - **After each Dawn effect** (the design doc writes "Dawn effect:"): triggers after any of your Dawn effects resolves.
-- **Frenzy**: attacks twice each hero phase. (Tiger and Horse's mechanic; it may grow when their pools are designed.)
+- **Flurry**: attacks twice each hero phase. (Tiger and Horse's mechanic; it may grow when their pools are designed.)
 - **When attacking**: triggers each time the hero attacks, before the damage lands. **[ASSUMED]** So the bonus counts toward that hit.
 - **Every N cards played**: counts each card the player plays while this hero is on the board. The count carries over between turns, and it starts at 0 when the hero enters.
 
@@ -207,7 +207,7 @@ Categories in the skeleton: **Standard**, **Hero** and **Equipment**. (Status is
 | **Shield** | 1 | +6 (+10) HP |
 
 Cards are data, built from a small effect vocabulary, and their text is generated from it:
-`damage(n)`, `shield(n)`, `buff(atk, hp)`, `attackNow`, `draw(n)`, `gainAction(n)`, `equip(atk, hp)`, `grant(ability)`, `frenzy`, `triggerDawn`, `afterDawn(n, then)`, `damagePerDawn(n)`, `duskDawn`. Hero and equipment abilities use the triggers `dawn`, `dawnEffect`, `onAttack`, `everyNCards(n)` and `passive`.
+`damage(n)`, `shield(n)`, `buff(atk, hp)`, `attackNow`, `draw(n)`, `gainAction(n)`, `equip(atk, hp)`, `grant(ability)`, `flurry`, `triggerDawn`, `afterDawn(n, then)`, `damagePerDawn(n)`, `duskDawn`. Hero and equipment abilities use the triggers `dawn`, `dawnEffect`, `onAttack`, `everyNCards(n)` and `passive`.
 
 Card keywords:
 - **Exhaust**, **Temporary**, **Unplayable** as before.
@@ -227,7 +227,7 @@ Card notation in the design docs: `(a | b)` is base | upgraded, `-` means nothin
 
 ### 7.2 Placeholder pool
 
-Heroes: Knight, Squire and Priest from §6.1. Equipment: Sword and Shield. Plus about 10 placeholder standard cards built from the vocabulary above, with plain names and a common/uncommon/rare mix. They stand in for the pools that aren't designed yet (for Ox: its signature cards, Thick minions, Parry and Minion synergy), so every spirit is offered them alongside its built pools. Retire them as real pools land.
+Heroes: Knight, Squire and Priest from §6.1. Equipment: Sword and Shield. Plus about 10 placeholder standard cards built from the vocabulary above, with plain names and a common/uncommon/rare mix. They stand in for the pools that aren't designed yet (for Ox: its signature cards, Thick, Healing and Ward), so every spirit is offered them alongside its built pools. Retire them as real pools land.
 
 ### 7.3 Card design structure
 
@@ -248,22 +248,87 @@ Heroes: Knight, Squire and Priest from §6.1. Equipment: Sword and Shield. Plus 
 
 - Recruit, shops and chests offer cards from the spirit's built mechanic pools plus the placeholder pool (§7.2). Only Dawn is built so far.
 
-Spirit mechanics (work in progress, `SPIRIT_MECHANICS` in `src/data/mechanics.ts`):
+Spirit mechanics (`SPIRIT_MECHANICS` in `src/data/mechanics.ts`). Each signature's cards should draw on at least two of the spirit's mechanics, so no signature is just a fifth copy of one pool.
 
-| Spirit | Offense | Defense | Utility | Utility |
-|---|---|---|---|---|
-| Rat | Poison | Play many cards | Extra gold | Card draw |
-| Ox | Thick minions | Parry | Dawn | Minion synergy |
-| Tiger | Frenzy | Big player HP | Health as a resource | Exhausting cards |
-| Rabbit | Temporary minions | Healing | Potions | Debuff enemies |
-| Dragon | Fire magic | Frost magic | Mana manipulation | Gold as a resource |
-| Snake | Poison | Frost magic | Health as a resource | Debuff enemies |
-| Horse | Frenzy | Play many cards | Mana manipulation | Card draw |
-| Goat | Minions attack | Temporary minions | Mischief | Minion synergy |
-| Monkey | Mischief | Parry | Potions | Extra gold |
-| Rooster | Fire magic | Alarm | Dawn | Exhausting cards |
-| Dog | Minions attack | Bodyguard minions | Healing | Alarm |
-| Pig | Thick minions | Big player HP | Bodyguard minions | Gold as a resource |
+| Spirit | Mechanic 1 | Mechanic 2 | Mechanic 3 | Mechanic 4 | Signature |
+|---|---|---|---|---|---|
+| Rat | Poison | Chill | Draw | Plunder | Stash |
+| Ox | Thick | Healing | Ward | Dawn | Yoke |
+| Tiger | Flurry | Ward | Bulwark | Bloodprice | Pounce |
+| Rabbit | Fleeting | Healing | Hex | Potions | Elixir (later) |
+| Dragon | Blast | Burn | Exhaust | Hoard | Astral |
+| Snake | Poison | Burn | Chill | Hex | Coil |
+| Horse | Flurry | Tempo | Draw | Exhaust | Stride |
+| Goat | Rally | Fleeting | Tricks | Bloodprice | Herd |
+| Monkey | Tricks | Tempo | Potions | Plunder | Transform |
+| Rooster | Blast | Sharpen | Dawn | Alarm | Herald |
+| Dog | Rally | Guard | Sharpen | Alarm | Fetch |
+| Pig | Thick | Guard | Bulwark | Hoard | Gorge |
+
+**Elements are a card property.** Every card has one of the five Wu Xing elements. The elemental mechanics below are subdomains and set the element of every card in their pool. Cards in other pools get an element by flavor (Guard and Bulwark lean Earth, Rally and Flurry lean Metal, Tricks and Tempo can be anything), so all five elements stay present for Astral to count.
+
+| Element | Mechanics |
+|---|---|
+| Wood | Healing, Poison |
+| Fire | Blast, Burn |
+| Earth | Thick |
+| Metal | Ward, Sharpen |
+| Water | Chill, Hex |
+
+There is no mana: actions are the only resource, and gaining actions or cost reduction belong to Tempo.
+
+#### Mechanic definitions
+
+Numbers are starting points.
+
+Elemental:
+- **Healing** (Wood; Ox, Rabbit): *Heal X* restores hero HP. *Regrow X*: the hero heals X at each Dawn this fight. *Overgrow*: healing past max HP raises max HP by half the excess.
+- **Poison** (Wood; Rat, Snake): at the end of the enemy phase the enemy loses X HP, then Poison drops by 1.
+- **Blast** (Fire; Dragon, Rooster): direct damage to any enemy. Targeted burst, deliberately weak at scaling on its own.
+- **Burn** (Fire; Dragon, Snake): part of all Fire damage becomes Burn. The enemy takes Burn damage at the start of its phase, then Burn halves, rounded down.
+- **Thick** (Earth; Ox, Pig): permanent stat buffs, mostly HP. *Heft*: an attack deals damage equal to the hero's HP instead of its attack (a few rare cards, or one attack). A few "deal damage equal to shield" payoffs.
+- **Ward** (Metal; Ox, Tiger): negates the next hit completely, whatever its size, then breaks. Applies before shield. Payoffs trigger when a Ward breaks.
+- **Sharpen** (Metal; Rooster, Dog): *Sharpen X*: your next card-driven damage gets +50% per stack, then all stacks are spent. Card-driven means a card's own damage or an attack a card causes (Rally), never a normal hero-phase attack.
+- **Chill** (Water; Rat, Snake): the enemy's attacks deal X less. Chill halves at cleanup. Chill at least equal to the enemy's attack means it deals 0 (Frozen). *Ice X*: damage plus the target's Chill.
+- **Hex** (Water; Rabbit, Snake): the other debuffs. *Weaken* (lower attack for the fight), *Expose* (+X damage taken from each hit), *Strip* (remove enemy shield).
+
+Heroes:
+- **Fleeting** (Goat, Rabbit): temporary heroes created by cards, not drawn from the deck. They fill empty slots, soak big hits or detonate for a payoff, and leave at the end of the fight.
+- **Rally** (Goat, Dog): cards that make a hero attack now (like Gore), and payoffs for attacks outside the hero phase.
+- **Flurry** (Tiger, Horse): extra attacks per round and per-hit payoffs. For Tiger it also adds Tiger attacks.
+- **Guard** (Dog, Pig): *Guardian* hero keyword. Damage to adjacent allies from anything other than a normal front-line attack (sweeps, random hits, poison) goes to the Guardian instead.
+- **Alarm** (Rooster, Dog): triggers when this hero takes damage: counterattack, an adjacent ally attacks now, gain shield, thorns.
+- **Dawn** (Ox, Rooster): start-of-turn triggers (§6.1, §7.4).
+
+Cards:
+- **Draw** (Rat, Horse): draw cards, payoffs per card drawn this turn, support for bigger decks.
+- **Tempo** (Horse, Monkey): cheap and 0-cost cards, cost reduction, gaining actions, "deal X for each card played this turn".
+- **Exhaust** (Dragon, Horse): more exhaust cards, rewards for thin decks, limited replay of exhausted cards, scaling with cards exhausted this fight.
+- **Tricks** (Monkey, Goat): *Trick* cards are random, 0-cost and temporary, from a small pool. Tricks cards create them and turn Pranks into them.
+- **Potions** (Rabbit, Monkey): a card subtype. Strong, cost 0 or 1, exhaust.
+
+Player HP. The player normally only takes damage when the board is empty; these make the player choose to take damage. Player cards say "you"; no hero-targeting card targets the player.
+- **Bulwark** (Tiger, Pig): *Fortify X*: gain X max and current HP this fight. *Shoulder*: this round, half the damage a target hero takes goes to you instead. Payoffs scale with your HP. Shoulder can take you to 0 and lose the fight, by design.
+- **Bloodprice** (Tiger, Goat): *Bleed X*: a cost paid in your HP, on top of or instead of actions. *Wounded*: a bonus while you're below half HP.
+
+Gold:
+- **Plunder** (Rat, Monkey): gain gold in combat. Every Plunder card exhausts, so fights can't be stalled for gold. Payoffs: bonus goblin gold, scaling with total gold spent this run.
+- **Hoard** (Dragon, Pig): cards that scale with gold held. Rewards skipping shops.
+
+#### Signatures
+
+- **Rat, Stash**: at end of turn you may stash 1 card from your hand; next turn it's added to your hand on top of the 4 draws. *Ripen*: some Rat cards grow each turn they sit in the Stash.
+- **Ox, Yoke**: yoke two adjacent heroes for the fight. Damage to either is split evenly between them, and a buff to one also applies to the other.
+- **Tiger, Pounce**: Tiger (the player, not a hero) has 5 attack and attacks once each round after the heroes, at the leftmost enemy. Only cards that say "Tiger" affect it. *Pounce*: Tiger attacks any enemy now. *Rage*: +1 Tiger attack per HP lost this fight.
+- **Rabbit, Elixir** (later): collect Herbs from events and Wood cards, spend them to upgrade potions past one upgrade.
+- **Dragon, Astral**: colorless spells. *Constellation X*: a bonus if you've played cards of X different elements this turn.
+- **Snake, Coil**: *Coil X*: a bonus if the target has at least X different debuffs (each debuff counts once by name).
+- **Horse, Stride**: each turn starts at Stride 1 (walk); every 3 cards played raises it: 2 trot, 3 canter, 4 gallop. Cards read "At Canter: …".
+- **Goat, Herd**: *Herd X*: create a Herd hero with X/X, or give your Herd +X/+X. Fleeting lambs can join the Herd when they die.
+- **Monkey, Transform**: cards that change, in combat and across the run. *Copycat* becomes a copy of the last card you played; *Mimic* creates a temporary hero copy of an enemy's body; some cards transform permanently when you win a fight.
+- **Rooster, Herald**: *Herald*: a bonus if this is the first card you play this turn. *Roost*: a bonus if this card spends your last action. A smaller set rewards playing 2 or fewer cards in a turn.
+- **Dog, Fetch**: return a card from your discard pile to your hand.
+- **Pig, Gorge**: eat a card from your hand. It leaves your deck for the rest of the run, and you gain permanent max HP based on its cost.
 
 ### 7.4 Dawn pool (Ox, Rooster)
 
@@ -301,7 +366,7 @@ Data in `src/data/pools/dawn.ts`. Hero stats follow §6.1's low/med/high numbers
 | **Bullheaded** | uncommon | 1 | A hero attacks after 10 (5) more Dawn effects. Once. |
 | **Daybreak** | uncommon | 1 | Trigger every hero's Dawn effects. Upgraded: Keep. |
 | **Second Sunrise** | rare | 1 | Unique. For the rest of the fight, Dawn effects also trigger at Dusk (§5.3). Exhaust, since its effect already lasts the fight. |
-| **Astral Blessing** | rare | 4 (3) | A hero gets Frenzy and gains "Dawn: gets +2/+2 (+4/+4)". |
+| **Astral Blessing** | rare | 4 (3) | A hero gets Flurry and gains "Dawn: gets +2/+2 (+4/+4)". |
 | **Endless Sunrise** | rare | X | Trigger every hero's Dawn effects X (X+1) times. Exhaust. |
 
 Notes:

@@ -71,24 +71,24 @@ describe("card design structure", () => {
 describe("Dawn", () => {
   it("triggers at the start of each turn, from the turn after the hero is played", () => {
     let s = placeHeroes(fight(), card("earlyBird"));
-    expect(stats(s)).toEqual([[1, 6]]);
+    expect(stats(s)).toEqual([[2, 5]]);
     s = endTurn(s).state;
-    expect(stats(s)).toEqual([[2, 9]]);
+    expect(stats(s)).toEqual([[3, 8]]);
     expect(s.dawnThisTurn).toBe(1);
   });
 
   it("Harvest Caller gives every ally attack", () => {
     let s = placeHeroes(fight(), card("knight"), card("harvestCaller", true));
     s = daybreak(s);
-    expect(s.heroes.map((h) => h.attack)).toEqual([3 + 6, 5 + 6]);
+    expect(s.heroes.map((h) => h.attack)).toEqual([3 + 6, 11 + 6]);
   });
 
   it("Crow Conductor triggers the ally to its left; promoted, both neighbours", () => {
     let s = placeHeroes(fight(), card("earlyBird"), card("crowConductor"), card("earlyBird", true));
     s = cast(s, card("rekindle", true), onHero(s, 1));
     // Rekindle triggers the crow twice: each time it triggers the bird on its left.
-    expect(stats(s)[0]).toEqual([1 + 2, 6 + 6]);
-    expect(stats(s)[2]).toEqual([2, 8]);
+    expect(stats(s)[0]).toEqual([2 + 2, 5 + 6]);
+    expect(stats(s)[2]).toEqual([3, 7]);
     expect(s.dawnThisTurn).toBe(4);
   });
 
@@ -103,7 +103,7 @@ describe("Dawn", () => {
     let s = placeHeroes(fight(), card("earlyBird"), card("knight"));
     s = cast(s, card("mobiusBelt"), onHero(s, 1));
     s = daybreak(s);
-    expect(stats(s)[0]).toEqual([1 + 2, 6 + 6]);
+    expect(stats(s)[0]).toEqual([2 + 2, 5 + 6]);
     expect(s.dawnThisTurn).toBe(2);
   });
 
@@ -175,14 +175,27 @@ describe("Dawn", () => {
     s = cast(s, card("secondSunrise"));
     expect(s.duskDawn).toBe(true);
     const shell = s.enemies[0];
-    expect(previewBattle(s).damage[shell.uid]).toBe(2);
+    expect(previewBattle(s).damage[shell.uid]).toBe(3);
     const { state, steps } = endTurn(s);
     const dusk = steps.findIndex((x) => x.ev.t === "phase" && x.ev.phase === "dusk");
     const heroes = steps.findIndex((x) => x.ev.t === "phase" && x.ev.phase === "hero");
     expect(dusk).toBeGreaterThan(-1);
     expect(dusk).toBeLessThan(heroes);
     // Dusk +1/+3, then Dawn again at the start of the next turn.
-    expect(state.heroes[0].attack).toBe(3);
+    expect(state.heroes[0].attack).toBe(4);
+  });
+
+  it("a unique card takes effect only once per fight: a second copy does nothing", () => {
+    let s = placeHeroes(fight(), card("earlyBird"));
+    s = cast(s, card("secondSunrise"));
+    expect(s.duskDawn).toBe(true);
+    const second = card("secondSunrise");
+    // Clear the flag so that a second copy taking effect would show.
+    const { state, steps } = playCard({ ...withHand(s, [second], 9), duskDawn: false }, second.uid, { k: "none" });
+    expect(state.duskDawn).toBe(false);
+    expect(steps.map((x) => x.ev.t)).toEqual(["play"]);
+    expect(state.actions).toBe(8);
+    expect(state.exhaust.map((c) => c.uid)).toContain(second.uid);
   });
 
   it("Astral Blessing: Frenzy attacks twice", () => {
@@ -220,7 +233,7 @@ describe("Dawn", () => {
     let s = placeHeroes(fight([{ round: 1, enemyId: "shell" }, bossAt(9)]), card("earlyBird"));
     s = cast(s, card("rousingGong"), onHero(s, 0));
     s = cast(s, card("charge"), onHero(s, 0));
-    expect(stats(s)[0]).toEqual([2, 9]);
+    expect(stats(s)[0]).toEqual([3, 8]);
   });
 
   it("worn gear brings its ability into the fight", () => {

@@ -30,13 +30,13 @@ function card(id: string, name: string, rarity: Rarity, base: CardLevel, up?: Pa
 
 export const DAWN_POOL: CardDef[] = [
   // Heroes
-  hero("earlyBird", "Early Bird", "common", [1, 1], [1, 6, 2, 8], [dawn(buff(1, 3)), dawn(buff(2, 6))]),
-  hero("ironhoof", "Ole' Ironhoof", "uncommon", [2, 1], [3, 4, 4, 6], [
+  hero("earlyBird", "Early Bird", "common", [1, 1], [2, 5, 3, 7], [dawn(buff(1, 3)), dawn(buff(2, 6))]),
+  hero("ironhoof", "Ole' Ironhoof", "uncommon", [2, 1], [5, 2, 6, 4], [
     { trigger: { k: "dawnEffect" }, scope: "self", effect: { k: "shield", n: 2 } },
     { trigger: { k: "dawnEffect" }, scope: "self", effect: { k: "shield", n: 2 } },
   ]),
-  hero("harvestCaller", "Harvest Caller", "rare", [1, 1], [4, 6, 5, 8], [dawn(buff(3, 0), "allAllies"), dawn(buff(6, 0), "allAllies")]),
-  hero("crowConductor", "Crow Conductor", "rare", [1, 1], [3, 6, 4, 8], [dawn({ k: "triggerDawn" }, "left"), dawn({ k: "triggerDawn" }, "adjacent")]),
+  hero("harvestCaller", "Harvest Caller", "rare", [1, 1], [10, 5, 11, 7], [dawn(buff(3, 0), "allAllies"), dawn(buff(6, 0), "allAllies")]),
+  hero("crowConductor", "Crow Conductor", "rare", [1, 1], [5, 5, 6, 7], [dawn({ k: "triggerDawn" }, "left"), dawn({ k: "triggerDawn" }, "adjacent")]),
 
   // Equipment
   gear("morningHay", "Morning Hay", "common", [1, 1], dawn(buff(1, 1)), dawn(buff(2, 2))),

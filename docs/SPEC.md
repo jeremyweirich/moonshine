@@ -86,7 +86,7 @@ End screen (fights lost, gold earned, final deck, seed)
 1. **Arrivals**: scripted enemies for this round join the right end of the enemy row. (Goblins are the exception, see §5.5.)
 2. **Start of turn (Dawn)**: **Dawn** effects trigger, heroes left to right (§6.1).
 3. **Player turn**: draw 4, 3 actions, play cards. Click End Turn.
-4. **Dusk**: nothing happens here unless Second Sunrise is in play; then Dawn effects trigger again, heroes left to right. **[ASSUMED]** Dusk is after End Turn and before the hero phase, so Dusk buffs count toward this round's attacks.
+4. **Dusk**: nothing happens here unless Second Sunrise is in play; then Dawn effects trigger again, heroes left to right. Dusk is after End Turn and before the hero phase, so Dusk buffs count toward this round's attacks.
 5. **Hero phase**: heroes attack one by one, left to right. Each attack hits the leftmost enemy. Heroes with N attacks attack N times in a row.
 6. **Enemy phase**: enemies attack left to right, hitting the leftmost hero. With no heroes on board, they hit the player's HP instead.
 7. **Cleanup**: dead units are removed and rows close up to the left. A goblin that's still alive leaves. Shields expire (they last until the end of the round's enemy phase).
@@ -160,18 +160,18 @@ Units are plain colored boxes with a name for now (heroes one color, enemies ano
 
 Stats: `cost` (actions), `attack`, `hp`, `attacks` (default 1), `equipmentSlots`, `rarity` (common/uncommon/rare), and an optional ability.
 
-The design docs give hero stats as low/med/high. **[ASSUMED]** Attack low 1, med 3, high 4; HP low 4, med 6. Promotion adds +1 attack and +2 HP.
+The design docs give hero stats as low/med/high: **2 / 5 / 10**, for attack and HP alike. Promotion adds +1 attack and +2 HP.
 
-- **Promotion** is the upgrade system for heroes. Every hero has a default and a promoted version, written `x (y)` as with other cards. A hero is promoted by getting a second copy of it: you can't have two copies of the same hero, so the copy promotes the one you have instead. Recruit doesn't offer heroes you already have promoted. The blacksmith doesn't upgrade heroes. Equipment slots are 1 (2): the equipment points a hero can wear out of combat (§7).
+- **Promotion** is the upgrade system for heroes. Every hero has a default and a promoted version, written `x (y)` as with other cards. A hero is promoted by getting a second copy of it: you can't have two copies of the same hero, so the copy promotes the one you have instead. Recruit doesn't offer heroes you already have promoted, so you hold at most one copy of a hero and getting a duplicate is rare. The blacksmith doesn't upgrade heroes. Equipment slots are 1 (2): the equipment points a hero can wear out of combat (§7).
 - Recruited heroes always start unpromoted.
 - Each class gives its zodiac animal as the starting hero, and the starting hero is **always promoted**. Only Ox for now.
 
 **Ability keywords:**
 - **Dawn** (formerly Growth): triggers at the start of each player turn (§5.3 step 2), and whenever a card triggers it (Rekindle, Daybreak, …). A hero played this turn hasn't been through a start of turn yet, so its Dawn first triggers next turn. Each time one Dawn ability resolves is **one Dawn effect**; cards count these ("after 4 Dawn effects", "for each Dawn effect this turn"). A hero's Dawn effects include those it got from equipment and blessings.
   - "Dawn effects this turn" count from the start of the round, so they include the start-of-turn ones.
-  - **[ASSUMED]** Loop guard: while a hero's Dawn effects are resolving, they can't be triggered again. Two promoted Crow Conductors side by side trigger each other once, not forever.
-- **After each Dawn effect** (the design doc writes "Dawn effect:"): triggers after any of your Dawn effects resolves. **[ASSUMED]** I read "Dawn effect:" as a reaction to Dawn effects, not a second name for Dawn, because the cards that use it (Ole' Ironhoof, Sunbreak Lance) are otherwise weaker than their commons.
-- **Frenzy**: attacks twice each hero phase. **[ASSUMED]** It's Tiger and Horse's mechanic and not designed yet; this is a placeholder meaning.
+  - Loop guard: while a hero's Dawn effects are resolving, they can't be triggered again. Two promoted Crow Conductors side by side trigger each other once, not forever.
+- **After each Dawn effect** (the design doc writes "Dawn effect:"): triggers after any of your Dawn effects resolves.
+- **Frenzy**: attacks twice each hero phase. (Tiger and Horse's mechanic; it may grow when their pools are designed.)
 - **When attacking**: triggers each time the hero attacks, before the damage lands. **[ASSUMED]** So the bonus counts toward that hit.
 - **Every N cards played**: counts each card the player plays while this hero is on the board. The count carries over between turns, and it starts at 0 when the hero enters.
 
@@ -211,8 +211,8 @@ Cards are data, built from a small effect vocabulary, and their text is generate
 
 Card keywords:
 - **Exhaust**, **Temporary**, **Unplayable** as before.
-- **Keep**: stays in hand at the end of the turn. **[ASSUMED]** for the design doc's "Keep".
-- **Unique**: you can only have one copy in your deck. Events don't offer a unique card you own, and a second copy can't be taken. **[ASSUMED]**
+- **Keep**: stays in hand at the end of the turn.
+- **Unique**: you can only own one copy, and it takes effect only once per fight. Events don't offer a unique card you own, and a second copy can't be taken; if you still end up with two, the second one played costs its actions and does nothing.
 - **X cost**: spends every action you have left; X is how many. Playable with 0 actions.
 
 Card notation in the design docs: `(a | b)` is base | upgraded, `-` means nothing. A card with no upgrade written can't be upgraded.
@@ -273,10 +273,10 @@ Data in `src/data/pools/dawn.ts`. Hero stats follow §6.1's low/med/high numbers
 
 | Hero | Rarity | Cost | Atk/HP | Ability |
 |---|---|---|---|---|
-| **Early Bird** | common | 1 | 1/6 (2/8) | Dawn: gets +1/+3 (+2/+6). |
-| **Ole' Ironhoof** | uncommon | 2 (1) | 3/4 (4/6) | After each Dawn effect: gets 2 shield. |
-| **Harvest Caller** | rare | 1 | 4/6 (5/8) | Dawn: all allies get +3 (+6) attack. |
-| **Crow Conductor** | rare | 1 | 3/6 (4/8) | Dawn: trigger the Dawn effects of the ally to its left (of both adjacent allies). |
+| **Early Bird** | common | 1 | 2/5 (3/7) | Dawn: gets +1/+3 (+2/+6). |
+| **Ole' Ironhoof** | uncommon | 2 (1) | 5/2 (6/4) | After each Dawn effect: gets 2 shield. |
+| **Harvest Caller** | rare | 1 | 10/5 (11/7) | Dawn: all allies get +3 (+6) attack. |
+| **Crow Conductor** | rare | 1 | 5/5 (6/7) | Dawn: trigger the Dawn effects of the ally to its left (of both adjacent allies). |
 
 **Equipment** (abilities belong to the wearer)
 
@@ -300,7 +300,7 @@ Data in `src/data/pools/dawn.ts`. Hero stats follow §6.1's low/med/high numbers
 | **Frost Blessing** | uncommon | 2 | A hero gets +4 (+8) HP and gains "Dawn: gets +2 (+4) HP". |
 | **Bullheaded** | uncommon | 1 | A hero attacks after 10 (5) more Dawn effects. Once. |
 | **Daybreak** | uncommon | 1 | Trigger every hero's Dawn effects. Upgraded: Keep. |
-| **Second Sunrise** | rare | 1 | Unique. For the rest of the fight, Dawn effects also trigger at Dusk (§5.3). **[ASSUMED]** Exhaust, since its effect already lasts the fight. |
+| **Second Sunrise** | rare | 1 | Unique. For the rest of the fight, Dawn effects also trigger at Dusk (§5.3). Exhaust, since its effect already lasts the fight. |
 | **Astral Blessing** | rare | 4 (3) | A hero gets Frenzy and gains "Dawn: gets +2/+2 (+4/+4)". |
 | **Endless Sunrise** | rare | X | Trigger every hero's Dawn effects X (X+1) times. Exhaust. |
 

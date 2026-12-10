@@ -193,6 +193,8 @@ export interface FightState {
   duskDawn: boolean;
   /** Delayed effects counting down Dawn effects (Count the Days, Bullheaded). */
   watchers: Watcher[];
+  /** Unique cards that have taken effect this fight; another copy played does nothing. */
+  uniquePlayed: string[];
 }
 
 export interface Watcher {

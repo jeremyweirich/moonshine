@@ -1,3 +1,4 @@
+import { cardDef } from "../data/cards";
 import { enemyDef } from "../data/enemies";
 import { TUNING } from "../data/tuning";
 import { abilityName, cardName, isEquipment, isHero, level } from "./cards";
@@ -85,6 +86,7 @@ export function startFight(deck: CardInst[], def: FightDef, rngState: number, ma
     dawnThisTurn: 0,
     duskDawn: false,
     watchers: [],
+    uniquePlayed: [],
   };
   s.rng = rng.state;
   const ctx = new Ctx(s);
@@ -484,7 +486,11 @@ export function playCard(state: FightState, cardUid: number, target: PlayTarget)
   else if (isEquipment(card)) unit!.equipment.push(card);
   else (lv.exhaust ? s.exhaust : s.limbo).push(card);
 
-  for (const e of lv.effects ?? []) {
+  // A unique card takes effect once per fight; another copy is spent for nothing.
+  const def = cardDef(card.id);
+  const spent = !!def.unique && s.uniquePlayed.includes(card.id);
+  if (def.unique) s.uniquePlayed.push(card.id);
+  for (const e of spent ? [] : (lv.effects ?? [])) {
     if (over(s)) break;
     applyEffect(ctx, e, unit, card, x);
   }

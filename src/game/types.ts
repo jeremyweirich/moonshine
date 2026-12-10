@@ -75,7 +75,7 @@ export interface CardDef {
   name: string;
   category: Category;
   rarity: Rarity;
-  /** The card pool it belongs to: a mechanic (see data/spirits.ts), "placeholder", or none for starter cards. */
+  /** The card pool it belongs to: a mechanic (see data/mechanics.ts), a signature (`signaturePool`), "placeholder", or none for starter cards. */
   pool?: string;
   /** You can only have one copy in your deck. */
   unique?: boolean;

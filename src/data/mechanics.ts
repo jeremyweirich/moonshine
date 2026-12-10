@@ -70,5 +70,21 @@ export const POOL_SHAPE = {
   standard: [3, 4, 3],
 } as const;
 
+/**
+ * The shape of each spirit's 16 signature cards (SPEC §7.3: 4 heroes, 5 equipment, 7 standard; 5 common, 6 uncommon, 5 rare).
+ * The category × rarity split is an assumption; the card library uses it to show the signature slots still to design.
+ */
+export const SIGNATURE_SHAPE = {
+  hero: [1, 1, 2],
+  equipment: [2, 2, 1],
+  standard: [2, 3, 2],
+} as const;
+
+/** A spirit's base cards: the promoted starting hero plus about 3 starter cards (SPEC §7.3). */
+export const BASE_SHAPE = { hero: 1, equipment: 0, standard: 3 } as const;
+
+/** The pool id of a spirit's signature cards (CardDef.pool), e.g. "yoke" for Ox. */
+export const signaturePool = (spirit: BeastKind) => SPIRIT_SIGNATURES[spirit].toLowerCase();
+
 /** Mechanic pools that have cards so far. */
 export const BUILT_POOLS: Mechanic[] = ["dawn"];

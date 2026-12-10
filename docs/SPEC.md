@@ -149,6 +149,7 @@ Units are plain colored boxes with a name for now (heroes one color, enemies ano
 ### 5.10 Event and floor screens
 
 - **Title and spirit select** follow the round 4 art direction (`docs/art/round4/`): night sky with the twelve masks as faint constellations and "ZODIAC" in stars, then a parchment 3×4 grid of watercolor masks with the picked spirit's name, complexity (1–3 stars) and blurb. Both are drawn on a fixed 390×844 stage scaled to fit the screen. Masks are `BeastMask` (data in `src/data/beasts.ts`). Spirits other than Ox show placeholder text and can't begin a run yet. A `?seed=` applies to the first run started from the page.
+- **Card library** ("Card library" on spirit select): a design reference listing every pool in §7.3, with the built cards and a dashed slot for each card still to design. Filters: spirit, pool (base, signature, a mechanic, placeholder), type, rarity, and status (built / to design), all defaulting to All. Picking a spirit narrows the pools to its base, signature and 4 mechanics; the placeholder pool shows only with no spirit picked. Tapping a card shows its base and upgraded levels. Logic in `src/game/library.ts`.
 
 - **Floor screen**: the floor's 4 nodes shown as 4 tall tiles in a row (3 events and the fight), each with a name and one line of text. Done nodes are greyed out. Tap one to enter it.
 - **Event screen**: a panel over the floor screen with the event's offers side by side (e.g. 3 cards) and a button under each (Buy 50g / Take / Upgrade / Remove), plus a close button that leaves the event.
@@ -235,7 +236,7 @@ Heroes: Knight, Squire and Priest from §6.1. Equipment: Sword and Shield. Plus 
 
 - Each spirit has 4 mechanics, and each mechanic is shared by exactly 2 spirits. A spirit's card pool is 100 cards: its own 20 plus the 4 mechanic pools of 20.
   - **Base, 4 cards**: the promoted starting hero plus about 3 starter cards.
-  - **Signature, 16 cards**: 4 heroes, 5 equipment and 7 standard cards; 5 common, 6 uncommon, 5 rare.
+  - **Signature, 16 cards**: 4 heroes, 5 equipment and 7 standard cards; 5 common, 6 uncommon, 5 rare. Assumed split (`SIGNATURE_SHAPE`): heroes 1/1/2, equipment 2/2/1, standard 2/3/2 (common/uncommon/rare). Signature cards use the signature name as their pool id, e.g. `pool: "yoke"`.
   - **Shared, 80 cards**: the 4 mechanic pools.
 - Every mechanic pool has the same shape (about 22% heroes, 30% equipment, 48% standard cards; `POOL_SHAPE` in `src/data/mechanics.ts`):
 

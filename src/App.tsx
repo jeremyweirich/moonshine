@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { CardLibrary } from "./components/CardLibrary";
 import { ClassSelect } from "./components/ClassSelect";
 import { TitleScreen } from "./components/TitleScreen";
 import { CardList, CardDetail, DebugPanel, DeckDialog, FightOver, GearDialog, Menu, UnitDetail } from "./components/Dialogs";
@@ -47,8 +48,8 @@ function seedParam(): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-/** Before a run: the title, then the spirit select. */
-type Front = "title" | "select" | null;
+/** Before a run: the title, then the spirit select (and the card library, reached from it). */
+type Front = "title" | "select" | "library" | null;
 
 function loadSpeed(): number {
   const s = read("speed");
@@ -116,7 +117,8 @@ export function App() {
   const fightOver = fight && !anim && fight.status !== "player";
 
   if (front === "title") return <TitleScreen onBegin={() => setFront("select")} />;
-  if (front === "select") return <ClassSelect onBegin={startRun} onBack={() => setFront("title")} />;
+  if (front === "select") return <ClassSelect onBegin={startRun} onBack={() => setFront("title")} onLibrary={() => setFront("library")} />;
+  if (front === "library") return <CardLibrary onBack={() => setFront("select")} />;
 
   return (
     <div className="app" style={{ "--bg-1": theme.bg1, "--bg-2": theme.bg2 } as CSSProperties}>

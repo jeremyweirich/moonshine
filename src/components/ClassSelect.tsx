@@ -11,7 +11,7 @@ const TILE_DY = [2, -3, 4, -2, 3, -4, 3, -1, 2, -3, 4, -2];
 
 const STAR_PATH = "M10 1.5L12.6 7.2L18.8 7.8L14.1 11.9L15.5 18L10 14.8L4.5 18L5.9 11.9L1.2 7.8L7.4 7.2Z";
 
-export function ClassSelect({ onBegin, onBack }: { onBegin: (spirit: BeastKind) => void; onBack: () => void }) {
+export function ClassSelect({ onBegin, onBack, onLibrary }: { onBegin: (spirit: BeastKind) => void; onBack: () => void; onLibrary: () => void }) {
   const [picked, setPicked] = useState<BeastKind>(DEFAULT_SPIRIT);
   const spirit = SPIRITS.find((s) => s.kind === picked)!;
   return (
@@ -84,6 +84,9 @@ export function ClassSelect({ onBegin, onBack }: { onBegin: (spirit: BeastKind) 
         <div className="select-actions">
           <button className="select-back" onClick={onBack}>
             Back
+          </button>
+          <button className="select-back" onClick={onLibrary}>
+            Card library
           </button>
           <button className="ink-btn" disabled={!spirit.playable} onClick={() => onBegin(picked)}>
             {spirit.playable ? "Begin" : "Not yet"}

@@ -1,6 +1,6 @@
 import { enemyDef } from "../data/enemies";
 import { TUNING } from "../data/tuning";
-import { cardName, isEquipment, isHero, level } from "./cards";
+import { abilityName, cardName, isEquipment, isHero, level } from "./cards";
 import { discardHand, drawCards, drawOpeningHand, shuffleDeck } from "./deck";
 import { Rng } from "./rng";
 import type { Ability, CardInst, Effect, FightDef, FightEvent, FightState, FightView, Phase, PlayTarget, Step, Unit } from "./types";
@@ -16,6 +16,8 @@ export interface Result {
 class Ctx {
   steps: Step[] = [];
   phase: Phase = "player";
+  /** Units whose Dawn effects are resolving right now. They can't be triggered again until done, so retriggers can't loop. */
+  dawning = new Set<number>();
   constructor(public s: FightState) {}
   emit(ev: FightEvent) {
     this.steps.push({ ev, phase: this.phase, view: view(this.s) });
@@ -38,6 +40,8 @@ export function view(s: FightState): FightView {
     gold: s.gold,
     round: s.round,
     status: s.status,
+    watchers: s.watchers.map((w) => ({ ...w })),
+    duskDawn: s.duskDawn,
   };
 }
 
@@ -78,6 +82,9 @@ export function startFight(deck: CardInst[], def: FightDef, rngState: number, ma
     bossRound,
     gold: 0,
     goblinGold: 0,
+    dawnThisTurn: 0,
+    duskDawn: false,
+    watchers: [],
   };
   s.rng = rng.state;
   const ctx = new Ctx(s);
@@ -101,6 +108,7 @@ function makeEnemy(s: FightState, id: string): Unit {
     equipment: [],
     abilities: [],
     counter: 0,
+    attacked: false,
     boss: def.boss,
     goblin: def.goblin,
     goblinDamage: def.goblin ? 0 : undefined,
@@ -110,7 +118,9 @@ function makeEnemy(s: FightState, id: string): Unit {
 function makeHero(s: FightState, card: CardInst): Unit {
   const h = level(card).hero!;
   const gear = s.worn.filter((g) => g.on === card.uid);
-  const bonus = gear.flatMap((g) => level(g).effects ?? []).reduce((b, e) => (e.k === "equip" ? { atk: b.atk + e.atk, hp: b.hp + e.hp } : b), { atk: 0, hp: 0 });
+  const gearEffects = gear.flatMap((g) => level(g).effects ?? []);
+  const bonus = gearEffects.reduce((b, e) => (e.k === "equip" ? { atk: b.atk + e.atk, hp: b.hp + e.hp } : b), { atk: 0, hp: 0 });
+  const granted = gearEffects.flatMap((e) => (e.k === "grant" ? [e.ability] : []));
   return {
     uid: s.nextUid++,
     side: "hero",
@@ -124,14 +134,15 @@ function makeHero(s: FightState, card: CardInst): Unit {
     card,
     slots: h.slots,
     equipment: gear,
-    abilities: h.abilities ?? [],
+    abilities: [...(h.abilities ?? []), ...granted],
     counter: 0,
+    attacked: false,
   };
 }
 
 // ---------- round flow ----------
 
-/** Steps 1–3 of a round: arrivals, Growth, then draw and refill actions for the player turn. */
+/** Steps 1–3 of a round: arrivals, Dawn, then draw and refill actions for the player turn. */
 function beginRound(ctx: Ctx, opening = false) {
   const s = ctx.s;
   ctx.phase = "start";
@@ -142,9 +153,10 @@ function beginRound(ctx: Ctx, opening = false) {
     if (unit.boss) s.bossArrivedRound = s.round;
     ctx.emit({ t: "arrive", uid: unit.uid });
   }
-  for (const hero of [...s.heroes]) {
-    for (const ab of hero.abilities) if (ab.trigger.k === "growth" && s.heroes.includes(hero)) applyAbility(ctx, hero, ab);
-  }
+  s.dawnThisTurn = 0;
+  for (const u of [...s.heroes, ...s.enemies]) u.attacked = false;
+  for (const hero of [...s.heroes]) triggerDawn(ctx, hero);
+  if (over(s)) return;
   if (opening) drawOpeningHand(s, TUNING.drawPerTurn);
   else drawCards(s, TUNING.drawPerTurn);
   s.actions = TUNING.actionsPerTurn;
@@ -152,7 +164,16 @@ function beginRound(ctx: Ctx, opening = false) {
   ctx.emit({ t: "draw", n: s.hand.length });
 }
 
-/** Steps 4–5: the hero phase, then the enemy phase. Stops as soon as the fight is decided. */
+/** Step 4, Dusk: with Second Sunrise in play, every hero's Dawn effects trigger, left to right. */
+function dusk(ctx: Ctx) {
+  const s = ctx.s;
+  if (!s.duskDawn || over(s) || !s.heroes.some((h) => dawnAbilities(h).length)) return;
+  ctx.phase = "dusk";
+  ctx.emit({ t: "phase", phase: "dusk", round: s.round });
+  for (const hero of [...s.heroes]) triggerDawn(ctx, hero);
+}
+
+/** Steps 5–6: the hero phase, then the enemy phase. Stops as soon as the fight is decided. */
 function battle(ctx: Ctx) {
   const s = ctx.s;
   if (s.heroes.length && s.enemies.length) {
@@ -174,7 +195,7 @@ function battle(ctx: Ctx) {
   }
 }
 
-/** Step 6, then the next round begins. */
+/** Step 7, then the next round begins. */
 function cleanup(ctx: Ctx) {
   const s = ctx.s;
   ctx.phase = "end";
@@ -194,6 +215,7 @@ export function endTurn(state: FightState): Result {
   const ctx = new Ctx(s);
   if (over(s)) return { state: s, steps: [] };
   discardHand(s);
+  dusk(ctx);
   battle(ctx);
   if (!over(s)) cleanup(ctx);
   return { state: s, steps: ctx.steps };
@@ -208,9 +230,13 @@ function heroAttack(ctx: Ctx, hero: Unit) {
     const target = s.enemies[0];
     if (!target) return;
     ctx.emit({ t: "attack", from: hero.uid, to: target.uid });
+    hero.attacked = true;
     // "When attacking" lands before the damage, so it counts toward this hit.
-    for (const ab of hero.abilities) if (ab.trigger.k === "onAttack") applyAbility(ctx, hero, ab);
-    damageUnit(ctx, target, hero.attack);
+    for (const ab of hero.abilities) if (ab.trigger.k === "onAttack" && !over(s)) applyAbility(ctx, hero, ab);
+    if (over(s) || !s.heroes.includes(hero)) return;
+    // The target may have died to a "when attacking" effect; the hit goes to whoever is in front now.
+    const now = s.enemies.includes(target) ? target : s.enemies[0];
+    if (now) damageUnit(ctx, now, hero.attack);
   }
 }
 
@@ -294,17 +320,98 @@ function lose(ctx: Ctx, reason: "hp" | "cap") {
   ctx.emit({ t: "lose" });
 }
 
+/** The weakest enemy: lowest HP, leftmost on a tie. */
+const weakestEnemy = (s: FightState) => s.enemies.reduce<Unit | undefined>((best, e) => (!best || e.hp < best.hp ? e : best), undefined);
+
 function abilityTargets(s: FightState, hero: Unit, ab: Ability): Unit[] {
   const i = s.heroes.indexOf(hero);
-  if (ab.scope === "self") return [hero];
-  if (ab.scope === "selfAndAdjacent") return [s.heroes[i - 1], hero, s.heroes[i + 1]].filter(Boolean);
-  return [...s.heroes];
+  switch (ab.scope) {
+    case "self":
+      return [hero];
+    case "selfAndAdjacent":
+      return [s.heroes[i - 1], hero, s.heroes[i + 1]].filter(Boolean);
+    case "left":
+      return [s.heroes[i - 1]].filter(Boolean);
+    case "adjacent":
+      return [s.heroes[i - 1], s.heroes[i + 1]].filter(Boolean);
+    case "allAllies":
+      return [...s.heroes];
+    case "weakestEnemy":
+      return [weakestEnemy(s)].filter((u): u is Unit => !!u);
+  }
 }
 
 function applyAbility(ctx: Ctx, hero: Unit, ab: Ability) {
-  const targets = abilityTargets(ctx.s, hero, ab);
-  if (ab.effect.k === "buff") buff(ctx, targets, ab.effect.atk, ab.effect.hp);
-  else addShield(ctx, targets, ab.effect.n);
+  const s = ctx.s;
+  const targets = abilityTargets(s, hero, ab);
+  const e = ab.effect;
+  switch (e.k) {
+    case "buff":
+      if (targets.length) buff(ctx, targets, e.atk, e.hp);
+      break;
+    case "shield":
+      if (targets.length) addShield(ctx, targets, e.n);
+      break;
+    case "damage":
+      for (const u of targets) if (!over(s)) damageUnit(ctx, u, e.n);
+      break;
+    case "attack":
+      if (!(e.fresh && hero.attacked) && s.heroes.includes(hero)) heroAttack(ctx, hero);
+      break;
+    case "triggerDawn":
+      for (const u of targets) triggerDawn(ctx, u);
+      break;
+    case "dawnEcho":
+      break;
+  }
+}
+
+// ---------- Dawn ----------
+
+export const dawnAbilities = (u: Unit) => u.abilities.filter((a) => a.trigger.k === "dawn");
+/** Möbius Belts on the board: each makes every Dawn effect trigger once more. */
+const dawnEchoes = (s: FightState) => s.heroes.reduce((n, h) => n + h.abilities.filter((a) => a.effect.k === "dawnEcho").length, 0);
+
+/**
+ * Triggers each of a hero's Dawn effects, `times` times over (each one also echoes once per Möbius Belt).
+ * Every resolution counts as one Dawn effect. A hero whose Dawn effects are already resolving is skipped.
+ */
+function triggerDawn(ctx: Ctx, hero: Unit, times = 1) {
+  const s = ctx.s;
+  if (ctx.dawning.has(hero.uid)) return;
+  ctx.dawning.add(hero.uid);
+  for (let t = 0; t < times; t++) {
+    for (const ab of dawnAbilities(hero)) {
+      for (let r = 0; r < 1 + dawnEchoes(s); r++) {
+        if (over(s) || !s.heroes.includes(hero)) break;
+        ctx.emit({ t: "dawn", uid: hero.uid });
+        applyAbility(ctx, hero, ab);
+        afterDawnEffect(ctx);
+      }
+    }
+  }
+  ctx.dawning.delete(hero.uid);
+}
+
+/** After each Dawn effect: count it, then "after each Dawn effect" abilities, then watchers count down. */
+function afterDawnEffect(ctx: Ctx) {
+  const s = ctx.s;
+  s.dawnThisTurn++;
+  for (const hero of [...s.heroes]) {
+    for (const ab of hero.abilities) if (ab.trigger.k === "dawnEffect" && s.heroes.includes(hero) && !over(s)) applyAbility(ctx, hero, ab);
+  }
+  for (const w of [...s.watchers]) {
+    if (over(s)) return;
+    w.left--;
+    if (w.left > 0) continue;
+    s.watchers = s.watchers.filter((x) => x !== w);
+    if (w.then.k === "draw") ctx.emit({ t: "draw", n: drawCards(s, w.then.n) });
+    else {
+      const uid = w.then.uid;
+      const hero = s.heroes.find((h) => h.uid === uid);
+      if (hero) heroAttack(ctx, hero);
+    }
+  }
 }
 
 function buff(ctx: Ctx, units: Unit[], atk: number, hp: number) {
@@ -325,7 +432,7 @@ function addShield(ctx: Ctx, units: Unit[], n: number) {
 
 export function canAfford(s: FightState, card: CardInst): boolean {
   const lv = level(card);
-  return !lv.unplayable && lv.cost <= s.actions;
+  return !lv.unplayable && (lv.x || lv.cost <= s.actions);
 }
 
 /** Every place the card can be dropped right now. Empty if it can't be played. */
@@ -364,7 +471,9 @@ export function playCard(state: FightState, cardUid: number, target: PlayTarget)
   if (!isValidTarget(s, card, target)) throw new Error(`Can't play ${card.id} there`);
   const lv = level(card);
   s.hand.splice(idx, 1);
-  s.actions -= lv.cost;
+  // An X card spends every action left.
+  const x = lv.x ? s.actions : 0;
+  s.actions -= lv.x ? x : lv.cost;
   const onBoard = [...s.heroes];
   ctx.emit({ t: "play", card });
 
@@ -377,7 +486,7 @@ export function playCard(state: FightState, cardUid: number, target: PlayTarget)
 
   for (const e of lv.effects ?? []) {
     if (over(s)) break;
-    applyEffect(ctx, e, unit);
+    applyEffect(ctx, e, unit, card, x);
   }
 
   // "Every N cards played" counts for heroes that were already on the board.
@@ -406,7 +515,7 @@ function placeHero(ctx: Ctx, card: CardInst, target: PlayTarget) {
   ctx.emit({ t: "arrive", uid: unit.uid });
 }
 
-function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined) {
+function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst, x: number) {
   const s = ctx.s;
   const alive = unit && (s.heroes.includes(unit) || s.enemies.includes(unit));
   switch (e.k) {
@@ -430,6 +539,34 @@ function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined) {
     case "gainAction":
       s.actions += e.n;
       break;
+    case "grant":
+      if (alive) {
+        unit.abilities.push(e.ability);
+        ctx.emit({ t: "gain", uid: unit.uid, text: abilityName(e.ability) });
+      }
+      break;
+    case "frenzy":
+      if (alive) {
+        unit.attacks = Math.max(unit.attacks, 2);
+        ctx.emit({ t: "gain", uid: unit.uid, text: "Frenzy" });
+      }
+      break;
+    case "triggerDawn": {
+      const times = e.times + (e.x ? x : 0);
+      if (e.all) for (const hero of [...s.heroes]) triggerDawn(ctx, hero, times);
+      else if (alive && unit.side === "hero") triggerDawn(ctx, unit, times);
+      break;
+    }
+    case "afterDawn":
+      if (e.then.k === "draw") s.watchers.push({ id: s.nextUid++, name: cardName(card), left: e.n, total: e.n, then: e.then });
+      else if (alive && unit.side === "hero") s.watchers.push({ id: s.nextUid++, name: `${cardName(card)}: ${unit.name}`, left: e.n, total: e.n, then: { k: "attack", uid: unit.uid } });
+      break;
+    case "damagePerDawn":
+      if (alive && s.dawnThisTurn > 0) damageUnit(ctx, unit, e.n * s.dawnThisTurn);
+      break;
+    case "duskDawn":
+      s.duskDawn = true;
+      break;
   }
 }
 
@@ -447,6 +584,8 @@ export function previewBattle(state: FightState): Preview {
   const p: Preview = { damage: {}, dies: {}, player: 0 };
   if (over(state)) return p;
   const ctx = new Ctx(structuredClone(state));
+  discardHand(ctx.s);
+  dusk(ctx);
   battle(ctx);
   for (const { ev } of ctx.steps) {
     if (ev.t === "hit") p.damage[ev.uid] = (p.damage[ev.uid] ?? 0) + ev.amount;

@@ -12,11 +12,35 @@ export type Effect =
   | { k: "attackNow" }
   | { k: "draw"; n: number }
   | { k: "gainAction"; n: number }
-  | { k: "equip"; atk: number; hp: number };
+  | { k: "equip"; atk: number; hp: number }
+  /** The target gains an ability for the rest of the fight (equipment: while it's attached). */
+  | { k: "grant"; ability: Ability }
+  | { k: "frenzy" }
+  /** Triggers the Dawn effects of the target ally, or of every ally. `x`: X times (plus `times`). */
+  | { k: "triggerDawn"; all: boolean; times: number; x?: boolean }
+  /** Once this many more Dawn effects have triggered: draw, or the target ally attacks. */
+  | { k: "afterDawn"; n: number; then: { k: "draw"; n: number } | { k: "attack" } }
+  /** n damage to the target for each Dawn effect this turn. */
+  | { k: "damagePerDawn"; n: number }
+  /** For the rest of the fight, Dawn effects also trigger at Dusk. */
+  | { k: "duskDawn" };
 
-export type Trigger = { k: "growth" } | { k: "onAttack" } | { k: "everyNCards"; n: number };
-export type Scope = "self" | "selfAndAdjacent" | "allAllies";
-export type AbilityEffect = { k: "buff"; atk: number; hp: number } | { k: "shield"; n: number };
+/**
+ * dawn: start of each player turn (and whenever something triggers Dawn effects).
+ * dawnEffect: after each of your Dawn effects. passive: always on while the unit is on the board.
+ */
+export type Trigger = { k: "dawn" } | { k: "dawnEffect" } | { k: "onAttack" } | { k: "everyNCards"; n: number } | { k: "passive" };
+/** left / adjacent: the ally to the left, or both neighbours (not itself). */
+export type Scope = "self" | "selfAndAdjacent" | "allAllies" | "left" | "adjacent" | "weakestEnemy";
+export type AbilityEffect =
+  | { k: "buff"; atk: number; hp: number }
+  | { k: "shield"; n: number }
+  | { k: "damage"; n: number }
+  /** `fresh`: only if it hasn't attacked this turn. */
+  | { k: "attack"; fresh?: boolean }
+  | { k: "triggerDawn" }
+  /** Passive: your Dawn effects trigger one more time. */
+  | { k: "dawnEcho" };
 export interface Ability {
   trigger: Trigger;
   scope: Scope;
@@ -34,12 +58,16 @@ export interface HeroStats {
 /** One version of a card: the base one or the upgraded one. */
 export interface CardLevel {
   cost: number;
+  /** X cost: spends every action left; X is how many. `cost` is then 0. */
+  x?: boolean;
   target?: TargetKind;
   effects?: Effect[];
   hero?: HeroStats;
   exhaust?: boolean;
   temporary?: boolean;
   unplayable?: boolean;
+  /** Stays in hand at the end of the turn. */
+  keep?: boolean;
 }
 
 export interface CardDef {
@@ -47,6 +75,10 @@ export interface CardDef {
   name: string;
   category: Category;
   rarity: Rarity;
+  /** The card pool it belongs to: a mechanic (see data/spirits.ts), "placeholder", or none for starter cards. */
+  pool?: string;
+  /** You can only have one copy in your deck. */
+  unique?: boolean;
   base: CardLevel;
   /** Missing: the card can't be upgraded. */
   up?: CardLevel;
@@ -105,6 +137,8 @@ export interface Unit {
   abilities: Ability[];
   /** Cards played since this hero entered, for "every N cards". */
   counter: number;
+  /** Has attacked since the start of this round. */
+  attacked: boolean;
   // Enemies
   boss?: boolean;
   goblin?: boolean;
@@ -153,6 +187,20 @@ export interface FightState {
   gold: number;
   goblinGold: number;
   rewards?: Rewards;
+  /** Dawn effects since the start of this round. */
+  dawnThisTurn: number;
+  /** Second Sunrise: Dawn effects also trigger at Dusk. */
+  duskDawn: boolean;
+  /** Delayed effects counting down Dawn effects (Count the Days, Bullheaded). */
+  watchers: Watcher[];
+}
+
+export interface Watcher {
+  id: number;
+  name: string;
+  left: number;
+  total: number;
+  then: { k: "draw"; n: number } | { k: "attack"; uid: number };
 }
 
 /** Where a card is dropped. */
@@ -162,7 +210,7 @@ export type PlayTarget =
   | { k: "gap"; index: number }
   | { k: "replace"; uid: number };
 
-export type Phase = "start" | "player" | "hero" | "enemy" | "end";
+export type Phase = "start" | "player" | "dusk" | "hero" | "enemy" | "end";
 
 /** One thing that happens, for the battle presentation. */
 export type FightEvent =
@@ -174,6 +222,10 @@ export type FightEvent =
   | { t: "death"; uid: number }
   | { t: "buff"; uids: number[]; atk: number; hp: number }
   | { t: "shield"; uids: number[]; n: number }
+  /** One Dawn effect of this unit is about to resolve. */
+  | { t: "dawn"; uid: number }
+  /** A unit gains an ability or keyword. */
+  | { t: "gain"; uid: number; text: string }
   | { t: "arrive"; uid: number }
   | { t: "leave"; uids: number[] }
   | { t: "gold"; amount: number; uid?: number; label: string }
@@ -193,6 +245,8 @@ export interface FightView {
   gold: number;
   round: number;
   status: FightStatus;
+  watchers: Watcher[];
+  duskDawn: boolean;
 }
 
 export interface Step {
@@ -233,6 +287,8 @@ export type Screen = "floor" | "event" | "fight" | "end";
 
 export interface RunState {
   seed: number;
+  /** The spirit (class) being played; its mechanics decide which cards are offered. */
+  spirit: string;
   rng: number;
   nextUid: number;
   deck: CardInst[];

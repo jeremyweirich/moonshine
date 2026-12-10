@@ -1,6 +1,6 @@
 import type { CSSProperties, PointerEvent } from "react";
 import { cardDef } from "../data/cards";
-import { cardName, level, levelText } from "../game/cards";
+import { cardName, costText, level, levelText } from "../game/cards";
 import type { CardInst, CardLevel } from "../game/types";
 
 interface Props {
@@ -34,7 +34,7 @@ export function CardView({ card, lv, upgraded, dim, className = "", style, onCli
       onContextMenu={(e) => e.preventDefault()}
       {...pointer}
     >
-      <div className="card-cost">{l.unplayable ? "–" : l.cost}</div>
+      <div className="card-cost">{costText(l)}</div>
       {def.rarity !== "starter" && <div className="card-gem" title={def.rarity} />}
       <div className="card-name">{name}</div>
       {hero && (

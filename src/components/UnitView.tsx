@@ -5,6 +5,7 @@ export interface UnitFx {
   hit?: boolean;
   buff?: boolean;
   shield?: boolean;
+  dawn?: boolean;
   dying?: boolean;
   leaving?: boolean;
 }
@@ -34,7 +35,7 @@ export function UnitView({ unit, fx = {}, order, incoming, dies, glow, hover, dr
       {order !== undefined && <div className="order">{order}</div>}
       <div className={`unit-body ${fx.lunge ? `lunge-${unit.side}` : ""}`}>
         <button
-          className={`unit kind-${kind} ${fx.hit ? "fx-hit" : ""} ${fx.buff ? "fx-buff" : ""} ${fx.shield ? "fx-shield" : ""} ${glow ? "glow" : ""} ${hover ? "hover" : ""}`}
+          className={`unit kind-${kind} ${fx.hit ? "fx-hit" : ""} ${fx.buff ? "fx-buff" : ""} ${fx.shield ? "fx-shield" : ""} ${fx.dawn ? "fx-dawn" : ""} ${glow ? "glow" : ""} ${hover ? "hover" : ""}`}
           onClick={onTap}
         >
           {unit.shield > 0 && <span className="badge shield">{unit.shield}</span>}

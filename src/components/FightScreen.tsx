@@ -58,6 +58,8 @@ function fxFor(step: Step | null): Map<number, UnitFx> {
   if (ev.t === "hit") add(ev.uid, { hit: true });
   if (ev.t === "buff") ev.uids.forEach((u) => add(u, { buff: true }));
   if (ev.t === "shield") ev.uids.forEach((u) => add(u, { shield: true }));
+  if (ev.t === "dawn") add(ev.uid, { dawn: true });
+  if (ev.t === "gain") add(ev.uid, { buff: true });
   if (ev.t === "death") add(ev.uid, { dying: true });
   if (ev.t === "leave") ev.uids.forEach((u) => add(u, { leaving: true }));
   return fx;
@@ -101,6 +103,10 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
       for (const uid of ev.uids) push(unitAt(uid), `${sign(ev.atk)}/${sign(ev.hp)}`, "buff");
     } else if (ev.t === "shield") {
       for (const uid of ev.uids) push(unitAt(uid), `+${ev.n}🛡`, "shield");
+    } else if (ev.t === "dawn") {
+      push(unitAt(ev.uid), "☀", "dawn");
+    } else if (ev.t === "gain") {
+      push(unitAt(ev.uid), `+${ev.text}`, "buff");
     } else if (ev.t === "gold") {
       // Fight rewards come in a burst; stack them under the victory banner instead of on top of each other.
       const dy = ev.label === "Victory" ? 0 : 40;
@@ -108,7 +114,7 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
     } else if (ev.t === "playerHit") {
       push(at(hpRef.current, -10), `−${ev.amount}`, "dmg player");
     } else if (ev.t === "phase") {
-      const text = ev.phase === "start" ? `Round ${ev.round}` : ev.phase === "hero" ? "Heroes attack" : ev.phase === "enemy" ? "Enemies attack" : "";
+      const text = ev.phase === "start" ? `Round ${ev.round}` : ev.phase === "dusk" ? "Dusk" : ev.phase === "hero" ? "Heroes attack" : ev.phase === "enemy" ? "Enemies attack" : "";
       if (text) push(center(), text, "banner");
     } else if (ev.t === "win") push(at(root.querySelector(".row.heroes"), -56, 0), "Victory!", "banner win");
     else if (ev.t === "lose") push(center(), "Defeated", "banner lose");
@@ -240,6 +246,17 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
           </span>
         )}
       </div>
+
+      {(v.duskDawn || v.watchers.length > 0) && (
+        <div className="fight-status">
+          {v.duskDawn && <span className="status-chip sun">☀ Dawn at Dusk</span>}
+          {v.watchers.map((w) => (
+            <span key={w.id} className="status-chip">
+              {w.name} · {w.left} Dawn{w.left === 1 ? "" : "s"}
+            </span>
+          ))}
+        </div>
+      )}
 
       <div className="board" ref={boardRef} data-area>
         <div className="row enemies">{v.enemies.length ? v.enemies.map(renderUnit) : <span className="row-empty">No enemies</span>}</div>

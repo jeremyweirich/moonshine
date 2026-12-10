@@ -71,15 +71,21 @@ describe("run setup", () => {
 describe("events", () => {
   it("a second copy of a hero promotes it; promoted heroes aren't offered again", () => {
     let run = openKind(newRun(2), "recruit");
-    const knight = run.event!.offers.findIndex((o) => o.card.id === "knight");
-    run = eventTake(run, knight);
-    run = openKind(closeEvent(run), "recruit");
-    const again = run.event!.offers.findIndex((o) => o.card.id === "knight");
+    const id = run.event!.offers[0].card.id;
+    run = eventTake(run, 0);
+    // Recruit offers are random; reopen until the same hero comes up again.
+    let again = -1;
+    for (let i = 0; i < 50 && again < 0; i++) {
+      run = openKind(closeEvent(run), "recruit");
+      again = run.event!.offers.findIndex((o) => o.card.id === id);
+    }
     expect(again).toBeGreaterThanOrEqual(0);
     run = eventTake(run, again);
-    expect(run.deck.filter((c) => c.id === "knight")).toEqual([expect.objectContaining({ up: true })]);
-    run = openKind(closeEvent(run), "recruit");
-    expect(run.event!.offers.map((o) => o.card.id)).not.toContain("knight");
+    expect(run.deck.filter((c) => c.id === id)).toEqual([expect.objectContaining({ up: true })]);
+    for (let i = 0; i < 20; i++) {
+      run = openKind(closeEvent(run), "recruit");
+      expect(run.event!.offers.map((o) => o.card.id)).not.toContain(id);
+    }
     expect(run.event!.offers.map((o) => o.card.id)).not.toContain("ox");
   });
 

@@ -1,6 +1,7 @@
-import { EQUIPMENT, STANDARD } from "../data/cards";
+import type { BeastKind } from "../data/beasts";
+import { ALL_CARDS, cardDef } from "../data/cards";
 import { OFFERS_PER_EVENT } from "../data/events";
-import { HEROES } from "../data/heroes";
+import { BUILT_POOLS, SPIRIT_MECHANICS } from "../data/mechanics";
 import { TUNING } from "../data/tuning";
 import { canUpgrade, isHero } from "./cards";
 import { Rng } from "./rng";
@@ -30,18 +31,23 @@ export function pickCards(pool: CardDef[], n: number, island: number, rng: Rng):
   return out;
 }
 
-/** Equipment offers may repeat, since the pool is tiny. */
-function pickWithRepeats(pool: CardDef[], n: number, rng: Rng): CardDef[] {
-  return Array.from({ length: n }, () => rng.pick(pool));
+/**
+ * The cards a spirit can be offered: the pools of its mechanics that are built so far, plus the placeholder
+ * cards that stand in for the rest. Unique cards you already own aren't offered again.
+ */
+export function offerPool(run: RunState, category: CardDef["category"]): CardDef[] {
+  const mechanics = SPIRIT_MECHANICS[run.spirit as BeastKind] ?? [];
+  const pools = new Set<string>(["placeholder", ...mechanics.filter((m) => BUILT_POOLS.includes(m))]);
+  return ALL_CARDS.filter((c) => c.category === category && c.pool && pools.has(c.pool) && !(c.unique && run.deck.some((d) => d.id === c.id)));
 }
 
 export function openEvent(run: RunState, node: number, kind: EventKind, island: number): EventState {
   const rng = new Rng(run.rng);
   let defs: CardDef[] = [];
   // A hero you already have promoted can't get any better, so it isn't offered again.
-  if (kind === "recruit") defs = pickCards(HEROES.filter((h) => !run.deck.some((c) => c.id === h.id && c.up)), OFFERS_PER_EVENT, island, rng);
-  else if (kind === "cardShop" || kind === "chest") defs = pickCards(STANDARD, OFFERS_PER_EVENT, island, rng);
-  else if (kind === "equipShop") defs = pickWithRepeats(EQUIPMENT, OFFERS_PER_EVENT, rng);
+  if (kind === "recruit") defs = pickCards(offerPool(run, "hero").filter((h) => !run.deck.some((c) => c.id === h.id && c.up)), OFFERS_PER_EVENT, island, rng);
+  else if (kind === "cardShop" || kind === "chest") defs = pickCards(offerPool(run, "standard"), OFFERS_PER_EVENT, island, rng);
+  else if (kind === "equipShop") defs = pickCards(offerPool(run, "equipment"), OFFERS_PER_EVENT, island, rng);
   const shop = kind === "cardShop" || kind === "equipShop";
   const offers: Offer[] = defs.map((def) => ({
     card: { uid: run.nextUid++, id: def.id, up: false },
@@ -59,7 +65,7 @@ export const tavernPrice = (run: RunState) => (run.event?.freeUsed ? TUNING.tave
 export function takeOffer(run: RunState, i: number): boolean {
   const ev = run.event!;
   const offer = ev.offers[i];
-  if (!offer || offer.sold || ev.taken || offer.price > run.gold) return false;
+  if (!offer || offer.sold || ev.taken || offer.price > run.gold || ownedUnique(run, offer.card)) return false;
   run.gold -= offer.price;
   offer.sold = true;
   if (ev.kind === "recruit" || ev.kind === "chest") ev.taken = true;
@@ -80,6 +86,9 @@ export function gainCard(run: RunState, card: CardInst): CardInst {
   run.deck.push(card);
   return card;
 }
+
+/** A unique card you already have: another copy can't be taken. */
+export const ownedUnique = (run: RunState, card: CardInst) => !!cardDef(card.id).unique && run.deck.some((c) => c.id === card.id);
 
 /** Heroes you already own unpromoted: taking another copy promotes them. */
 export const promotes = (run: RunState, card: CardInst) => isHero(card) && run.deck.some((c) => c.id === card.id && !c.up);

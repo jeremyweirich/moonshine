@@ -22,10 +22,11 @@ const done = (run: RunState): RunResult => ({ run, steps: [] });
 
 export const islandFor = (floor: number) => islandOf(Math.min(floor, LAST_FLOOR));
 
-export function newRun(seed: number): RunState {
+export function newRun(seed: number, spirit = "ox"): RunState {
   const deck = STARTER_DECK.map((id, i) => ({ uid: i + 1, id, up: id === STARTING_HERO }));
   const run: RunState = {
     seed,
+    spirit,
     rng: new Rng(seed).state,
     nextUid: deck.length + 1,
     deck,

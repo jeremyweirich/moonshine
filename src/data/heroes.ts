@@ -10,11 +10,11 @@ export const HEROES: CardDef[] = [
     // The starter is always promoted, so only `up` matters for now.
     base: {
       cost: 1,
-      hero: { attack: 2, hp: 8, slots: 1, abilities: [{ trigger: { k: "growth" }, scope: "selfAndAdjacent", effect: { k: "buff", atk: 1, hp: 1 } }] },
+      hero: { attack: 2, hp: 8, slots: 1, abilities: [{ trigger: { k: "dawn" }, scope: "selfAndAdjacent", effect: { k: "buff", atk: 1, hp: 1 } }] },
     },
     up: {
       cost: 1,
-      hero: { attack: 3, hp: 10, slots: 2, abilities: [{ trigger: { k: "growth" }, scope: "selfAndAdjacent", effect: { k: "buff", atk: 2, hp: 2 } }] },
+      hero: { attack: 3, hp: 10, slots: 2, abilities: [{ trigger: { k: "dawn" }, scope: "selfAndAdjacent", effect: { k: "buff", atk: 2, hp: 2 } }] },
     },
   },
   {
@@ -22,6 +22,7 @@ export const HEROES: CardDef[] = [
     name: "Knight",
     category: "hero",
     rarity: "common",
+    pool: "placeholder",
     base: {
       cost: 1,
       hero: { attack: 3, hp: 6, slots: 1, abilities: [{ trigger: { k: "onAttack" }, scope: "self", effect: { k: "buff", atk: 1, hp: 1 } }] },
@@ -36,13 +37,14 @@ export const HEROES: CardDef[] = [
     name: "Squire",
     category: "hero",
     rarity: "common",
+    pool: "placeholder",
     base: {
       cost: 1,
-      hero: { attack: 2, hp: 6, slots: 1, abilities: [{ trigger: { k: "growth" }, scope: "self", effect: { k: "shield", n: 3 } }] },
+      hero: { attack: 2, hp: 6, slots: 1, abilities: [{ trigger: { k: "dawn" }, scope: "self", effect: { k: "shield", n: 3 } }] },
     },
     up: {
       cost: 1,
-      hero: { attack: 3, hp: 8, slots: 2, abilities: [{ trigger: { k: "growth" }, scope: "self", effect: { k: "shield", n: 6 } }] },
+      hero: { attack: 3, hp: 8, slots: 2, abilities: [{ trigger: { k: "dawn" }, scope: "self", effect: { k: "shield", n: 6 } }] },
     },
   },
   {
@@ -50,6 +52,7 @@ export const HEROES: CardDef[] = [
     name: "Priest",
     category: "hero",
     rarity: "uncommon",
+    pool: "placeholder",
     base: {
       cost: 1,
       hero: { attack: 1, hp: 6, slots: 1, abilities: [{ trigger: { k: "everyNCards", n: 3 }, scope: "allAllies", effect: { k: "buff", atk: 1, hp: 1 } }] },

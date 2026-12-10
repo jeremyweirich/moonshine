@@ -58,6 +58,8 @@ export const TUNING = {
     death: 260,
     buff: 220,
     shield: 220,
+    dawn: 110,
+    gain: 260,
     arrive: 340,
     leave: 300,
     gold: 280,

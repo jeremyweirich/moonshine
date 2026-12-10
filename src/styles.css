@@ -679,6 +679,26 @@ h3.sub {
   outline: 2px solid #9fe07f;
 }
 
+.fight-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 10px 2px;
+  font-size: 11px;
+}
+
+.status-chip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.status-chip.sun {
+  color: var(--gold);
+}
+
 .board {
   flex: 1;
   min-height: 0;
@@ -942,6 +962,16 @@ h3.sub {
   animation: flash-shield var(--d-shield, 220ms) ease-out;
 }
 
+.unit.fx-dawn {
+  animation: flash-dawn var(--d-dawn, 110ms) ease-out;
+}
+
+@keyframes flash-dawn {
+  0% {
+    box-shadow: 0 0 0 3px var(--gold), 0 0 16px var(--gold);
+  }
+}
+
 @keyframes flash-hit {
   0% {
     filter: brightness(2.6) saturate(0.2);
@@ -1180,6 +1210,12 @@ h3.sub {
 
 .float.gold {
   color: var(--gold);
+}
+
+.float.dawn {
+  color: var(--gold);
+  font-size: 20px;
+  margin-top: -26px;
 }
 
 .float.gold.loose {

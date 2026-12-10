@@ -5,7 +5,7 @@ import { EVENTS } from "../data/events";
 import { fightDef } from "../data/fights";
 import { FINAL_FLOOR, islandOf, ISLANDS, LAST_FLOOR } from "../data/islands";
 import { cardName } from "../game/cards";
-import { canSmith, promotes, smithPrice, tavernPrice } from "../game/events";
+import { canSmith, ownedUnique, promotes, smithPrice, tavernPrice } from "../game/events";
 import { floorCleared } from "../game/run";
 import type { CardInst, RunState } from "../game/types";
 import { CardView } from "./CardView";
@@ -102,11 +102,11 @@ export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }
           <div className="offers">
             {ev.offers.map((o, i) => {
               const shop = ev.kind === "cardShop" || ev.kind === "equipShop";
-              const label = o.sold ? (shop ? "Sold" : "Taken") : shop ? `Buy · ${o.price}g` : promotes(run, o.card) ? "Promote" : "Take";
+              const label = o.sold ? (shop ? "Sold" : "Taken") : ownedUnique(run, o.card) ? "Owned" : shop ? `Buy · ${o.price}g` : promotes(run, o.card) ? "Promote" : "Take";
               return (
                 <div key={o.card.uid} className={`offer ${o.sold ? "sold" : ""}`}>
                   <CardView card={o.card} onClick={() => onCard(o.card)} />
-                  <button className="buy" disabled={o.sold || ev.taken || o.price > run.gold} onClick={() => onTake(i)}>
+                  <button className="buy" disabled={o.sold || ev.taken || o.price > run.gold || ownedUnique(run, o.card)} onClick={() => onTake(i)}>
                     {label}
                   </button>
                 </div>

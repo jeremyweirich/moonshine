@@ -92,8 +92,8 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const startRun = () => {
-    setRun(newRun(pendingSeed ?? randomSeed()));
+  const startRun = (spirit: string) => {
+    setRun(newRun(pendingSeed ?? randomSeed(), spirit));
     setPendingSeed(undefined);
     setAnim(null);
     setDialogs([]);

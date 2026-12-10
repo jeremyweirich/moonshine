@@ -10,5 +10,6 @@ These are personal hobby projects (mostly TypeScript web games hosted on GitHub 
 Zodiac, a roguelike deckbuilding autobattler. Spec: `docs/SPEC.md`. Stack: TypeScript, React 19, Vite, Vitest, no other runtime deps. Portrait, phone-first (~390×844, touch; no hover-only UI).
 
 - Rules in `src/game/` (pure TS, no React, tested in `tests/`). Numbers in `src/data/` (`tuning.ts` holds every magic number). `src/components/` only draws state.
+- Cards come in mechanic pools (SPEC §7.3–7.4): `src/data/mechanics.ts` maps spirits to mechanics, each built pool lives in `src/data/pools/`. Card text is generated from effects in `src/game/cards.ts`, so a new effect needs a text case there and a test in `tests/`. My design docs say "minions" for heroes and "actions" for standard cards.
 - Rules actions clone the state and return `{ state, steps }`; each step carries a view snapshot that the UI plays back. Keep new effects emitting steps so they animate.
 - The RNG state is a single number stored in the run/fight, so snapshot/restore and `?seed=` replays stay exact. Don't use `Math.random` in rules.

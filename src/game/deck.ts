@@ -22,10 +22,14 @@ export function drawCards(s: FightState, n: number): number {
   return drawn;
 }
 
-/** End of turn: unplayed cards go to discard (temporary ones to exhaust), then limbo goes to discard. */
+/** End of turn: unplayed cards go to discard (temporary ones to exhaust, Keep ones stay), then limbo goes to discard. */
 export function discardHand(s: FightState): void {
-  for (const card of s.hand) (level(card).temporary ? s.exhaust : s.discard).push(card);
-  s.hand = [];
+  const kept: CardInst[] = [];
+  for (const card of s.hand) {
+    const lv = level(card);
+    (lv.keep ? kept : lv.temporary ? s.exhaust : s.discard).push(card);
+  }
+  s.hand = kept;
   s.discard.push(...s.limbo);
   s.limbo = [];
 }

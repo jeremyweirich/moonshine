@@ -1,5 +1,6 @@
 import type { CardDef } from "../game/types";
 import { HEROES } from "./heroes";
+import { DAWN_POOL } from "./pools/dawn";
 
 // Placeholder cards. Text is generated from the effects, so a card is just data.
 
@@ -9,6 +10,7 @@ export const EQUIPMENT: CardDef[] = [
     name: "Sword",
     category: "equipment",
     rarity: "common",
+    pool: "placeholder",
     base: { cost: 1, target: "ally", effects: [{ k: "equip", atk: 4, hp: 0 }] },
     up: { cost: 1, target: "ally", effects: [{ k: "equip", atk: 6, hp: 0 }] },
   },
@@ -17,6 +19,7 @@ export const EQUIPMENT: CardDef[] = [
     name: "Shield",
     category: "equipment",
     rarity: "common",
+    pool: "placeholder",
     base: { cost: 1, target: "ally", effects: [{ k: "equip", atk: 0, hp: 6 }] },
     up: { cost: 1, target: "ally", effects: [{ k: "equip", atk: 0, hp: 10 }] },
   },
@@ -62,6 +65,7 @@ export const STANDARD: CardDef[] = [
     name: "Spark",
     category: "standard",
     rarity: "common",
+    pool: "placeholder",
     base: { cost: 0, target: "enemy", effects: [{ k: "damage", n: 3 }] },
     up: { cost: 0, target: "enemy", effects: [{ k: "damage", n: 5 }] },
   },
@@ -70,6 +74,7 @@ export const STANDARD: CardDef[] = [
     name: "Rally",
     category: "standard",
     rarity: "common",
+    pool: "placeholder",
     base: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 1, hp: 1 }] },
     up: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 2, hp: 2 }] },
   },
@@ -78,6 +83,7 @@ export const STANDARD: CardDef[] = [
     name: "Rummage",
     category: "standard",
     rarity: "common",
+    pool: "placeholder",
     base: { cost: 1, effects: [{ k: "draw", n: 2 }] },
     up: { cost: 1, effects: [{ k: "draw", n: 3 }] },
   },
@@ -86,6 +92,7 @@ export const STANDARD: CardDef[] = [
     name: "Brace",
     category: "standard",
     rarity: "common",
+    pool: "placeholder",
     base: { cost: 1, target: "ally", effects: [{ k: "shield", n: 8 }] },
     up: { cost: 1, target: "ally", effects: [{ k: "shield", n: 12 }] },
   },
@@ -94,6 +101,7 @@ export const STANDARD: CardDef[] = [
     name: "Charge",
     category: "standard",
     rarity: "common",
+    pool: "placeholder",
     base: { cost: 1, target: "ally", effects: [{ k: "attackNow" }] },
     up: { cost: 0, target: "ally", effects: [{ k: "attackNow" }] },
   },
@@ -102,6 +110,7 @@ export const STANDARD: CardDef[] = [
     name: "Focus",
     category: "standard",
     rarity: "uncommon",
+    pool: "placeholder",
     base: { cost: 0, exhaust: true, effects: [{ k: "gainAction", n: 1 }, { k: "draw", n: 1 }] },
     up: { cost: 0, exhaust: true, effects: [{ k: "gainAction", n: 2 }, { k: "draw", n: 1 }] },
   },
@@ -110,6 +119,7 @@ export const STANDARD: CardDef[] = [
     name: "Spear",
     category: "standard",
     rarity: "uncommon",
+    pool: "placeholder",
     base: { cost: 2, target: "enemy", effects: [{ k: "damage", n: 12 }] },
     up: { cost: 2, target: "enemy", effects: [{ k: "damage", n: 18 }] },
   },
@@ -118,6 +128,7 @@ export const STANDARD: CardDef[] = [
     name: "War Cry",
     category: "standard",
     rarity: "uncommon",
+    pool: "placeholder",
     base: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 3, hp: 0 }] },
     up: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 5, hp: 0 }] },
   },
@@ -126,6 +137,7 @@ export const STANDARD: CardDef[] = [
     name: "Fortify",
     category: "standard",
     rarity: "uncommon",
+    pool: "placeholder",
     base: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 0, hp: 6 }, { k: "shield", n: 4 }] },
     up: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 0, hp: 10 }, { k: "shield", n: 6 }] },
   },
@@ -134,6 +146,7 @@ export const STANDARD: CardDef[] = [
     name: "Meteor",
     category: "standard",
     rarity: "rare",
+    pool: "placeholder",
     base: { cost: 2, target: "enemy", exhaust: true, effects: [{ k: "damage", n: 25 }] },
     up: { cost: 2, target: "enemy", exhaust: true, effects: [{ k: "damage", n: 35 }] },
   },
@@ -142,6 +155,7 @@ export const STANDARD: CardDef[] = [
     name: "Inspire",
     category: "standard",
     rarity: "rare",
+    pool: "placeholder",
     base: { cost: 1, target: "ally", exhaust: true, effects: [{ k: "buff", atk: 4, hp: 4 }, { k: "attackNow" }] },
     up: { cost: 1, target: "ally", exhaust: true, effects: [{ k: "buff", atk: 6, hp: 6 }, { k: "attackNow" }] },
   },
@@ -150,12 +164,14 @@ export const STANDARD: CardDef[] = [
     name: "Haste",
     category: "standard",
     rarity: "rare",
+    pool: "placeholder",
     base: { cost: 0, exhaust: true, effects: [{ k: "gainAction", n: 2 }, { k: "draw", n: 2 }] },
     up: { cost: 0, exhaust: true, effects: [{ k: "gainAction", n: 2 }, { k: "draw", n: 3 }] },
   },
 ];
 
-export const ALL_CARDS: CardDef[] = [...HEROES, ...EQUIPMENT, ...STANDARD];
+/** Placeholder cards (pool "placeholder") stand in for the spirit pools that aren't designed yet. */
+export const ALL_CARDS: CardDef[] = [...HEROES, ...EQUIPMENT, ...STANDARD, ...DAWN_POOL];
 
 const BY_ID = new Map(ALL_CARDS.map((c) => [c.id, c]));
 

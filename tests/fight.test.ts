@@ -176,7 +176,7 @@ describe("round order and abilities", () => {
     expect(s.enemies[0].hp).toBeLessThan(shell.hp);
   });
 
-  it("Growth first triggers on the turn after a hero is played, and reaches adjacent allies", () => {
+  it("Dawn first triggers on the turn after a hero is played, and reaches adjacent allies", () => {
     let s = placeHeroes(fight([bossAt(9)]), card("knight"), card("ox", true), card("squire"), card("priest"));
     expect(s.heroes.map((h) => h.attack)).toEqual([3, 3, 2, 1]);
     s = endTurn(s).state;
@@ -312,9 +312,9 @@ describe("damage preview", () => {
         const after = [...state.heroes, ...state.enemies].find((x) => x.uid === uid);
         if (deaths.has(uid)) expect(preview.dies[uid]).toBe(true);
         else if (after && (preview.damage[uid] ?? 0) > 0) {
-          // HP after = HP before − previewed damage + whatever Growth added at the start of the next round.
-          const growth = after.maxHp - u.maxHp;
-          expect(after.hp).toBe(u.hp - preview.damage[uid] + growth);
+          // HP after = HP before − previewed damage + whatever Dawn added at the start of the next round.
+          const dawn = after.maxHp - u.maxHp;
+          expect(after.hp).toBe(u.hp - preview.damage[uid] + dawn);
         }
       }
       s = state;

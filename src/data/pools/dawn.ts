@@ -1,6 +1,6 @@
 import type { Ability, CardDef, CardLevel, Effect, Element, Rarity } from "../../game/types";
 
-// The Dawn pool (Ox and Rooster). 20 cards: 4 heroes, 6 equipment, 10 standard cards (SPEC §7.4).
+// The Dawn pool (Ox and Rooster). 20 cards: 4 heroes, 6 equipment, 10 standard cards.
 
 const dawn = (effect: Ability["effect"], scope: Ability["scope"] = "self"): Ability => ({ trigger: { k: "dawn" }, scope, effect });
 const buff = (atk: number, hp: number) => ({ k: "buff", atk, hp }) as const;

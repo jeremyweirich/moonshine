@@ -3,7 +3,7 @@ import { ALL_CARDS, STARTER_DECK } from "../data/cards";
 import { BASE_SHAPE, BUILT_POOLS, MECHANICS, POOL_SHAPE, SIGNATURE_SHAPE, SPIRIT_MECHANICS, SPIRIT_SIGNATURES, signaturePool, type Mechanic } from "../data/mechanics";
 import type { CardDef, Category, Rarity } from "./types";
 
-// The card library: every card pool in the design (SPEC §7.3), with the cards built so far
+// The card library: every card pool in the design, with the cards built so far
 // and an empty slot for each card still to design. A design reference, not part of a run.
 
 /** Which pools to show: a spirit's base or signature cards, a mechanic pool, or the placeholder pool. */

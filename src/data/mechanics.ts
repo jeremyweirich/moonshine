@@ -1,7 +1,7 @@
 import type { Element } from "../game/types";
 import type { BeastKind } from "./beasts";
 
-// Card design structure (SPEC §7.3). Each spirit has 4 mechanics plus a signature, and each
+// Card design structure. Each spirit has 4 mechanics plus a signature, and each
 // mechanic is shared by exactly 2 spirits. A mechanic's 20-card pool is offered to both of its spirits.
 // Labels are the design doc's words: "minions" are hero cards.
 
@@ -33,7 +33,7 @@ export const MECHANICS = {
 } as const;
 export type Mechanic = keyof typeof MECHANICS;
 
-/** Elemental mechanics set the element of every card in their pool (SPEC §7.3). Other pools give each card one by flavor. */
+/** Elemental mechanics set the element of every card in their pool. Other pools give each card one by flavor. */
 export const MECHANIC_ELEMENT: Partial<Record<Mechanic, Element>> = {
   healing: "wood",
   poison: "wood",
@@ -61,7 +61,7 @@ export const SPIRIT_MECHANICS: Record<BeastKind, [Mechanic, Mechanic, Mechanic, 
   pig: ["thick", "guard", "bulwark", "hoard"],
 };
 
-/** Each spirit's signature mechanic (its own 20 cards, SPEC §7.3). */
+/** Each spirit's signature mechanic (its own 20 cards). */
 export const SPIRIT_SIGNATURES: Record<BeastKind, string> = {
   rat: "Stash",
   ox: "Yoke",
@@ -85,7 +85,7 @@ export const POOL_SHAPE = {
 } as const;
 
 /**
- * The shape of each spirit's 16 signature cards (SPEC §7.3: 4 heroes, 5 equipment, 7 standard; 5 common, 6 uncommon, 5 rare).
+ * The shape of each spirit's 16 signature cards (4 heroes, 5 equipment, 7 standard; 5 common, 6 uncommon, 5 rare).
  * The category × rarity split is an assumption; the card library uses it to show the signature slots still to design.
  */
 export const SIGNATURE_SHAPE = {
@@ -94,7 +94,7 @@ export const SIGNATURE_SHAPE = {
   standard: [2, 3, 2],
 } as const;
 
-/** A spirit's base cards: the promoted starting hero plus about 3 starter cards (SPEC §7.3). */
+/** A spirit's base cards: the promoted starting hero plus about 3 starter cards. */
 export const BASE_SHAPE = { hero: 1, equipment: 0, standard: 3 } as const;
 
 /** The pool id of a spirit's signature cards (CardDef.pool), e.g. "yoke" for Ox. */

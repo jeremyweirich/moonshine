@@ -2,7 +2,7 @@
 
 export type Rarity = "starter" | "common" | "uncommon" | "rare";
 export type Category = "standard" | "hero" | "equipment";
-/** The five Wu Xing elements (SPEC §7.3). A card with none is colorless. */
+/** The five Wu Xing elements. A card with none is colorless. */
 export type Element = "wood" | "fire" | "earth" | "metal" | "water";
 /** What a card is dropped on. Hero cards ignore this: they go into a gap in the hero row. */
 export type TargetKind = "none" | "enemy" | "ally" | "any";

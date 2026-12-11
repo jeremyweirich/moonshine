@@ -2,7 +2,7 @@
 
 A roguelike deckbuilding autobattler. Zodiac spirits, pulled from the stars by a calamity, fight nightmares to get back to the sky.
 
-**Goal of this build:** a bare-bones, fully playable run for testing game feel. No art, no card design, no story. Plain boxes and text, but the battle must *read* well and its pacing must be easy to tune. Everything numeric lives in data files so balance changes are one-line edits.
+**Goal of this build:** a bare-bones, fully playable run for testing game feel. No story yet. The battle must *read* well and its pacing must be easy to tune. Everything numeric lives in data files so balance changes are one-line edits. Art and theming are in §5.11.
 
 Items marked **[ASSUMED]** are defaults chosen where the original spec was silent or ambiguous. Each is easy to flip.
 
@@ -50,7 +50,7 @@ End screen (fights lost, gold earned, final deck, seed)
 
 - Each floor shows 4 nodes: 3 events and 1 fight, done in any order. The fight is mandatory. Each event must be opened, but once it's open it can be closed without taking anything, and then it counts as done. Events can be left and reopened any number of times until the floor is left (e.g. upgrade a card, win the fight, come back with the gold and pay for more); a reopened event keeps its offers and what was already taken, bought or used there. The floor is cleared when the fight is won and all 3 events have been opened.
 - Events on a floor never repeat.
-- Islands differ only by number scaling (enemy stats, gold, shop rarity) in the skeleton. The theme names (sunset / clouds / astral) appear only as a label and background color.
+- Islands differ by number scaling (enemy stats, gold, shop rarity) and by look: Sunset Isle, Cloud Isle and Astral Isle each have a painted backdrop (§5.11).
 - The player has **HP** (§5.6). Losing a fight never ends the run: the game resets to the moment just before that fight started, and the player tries again.
 
 ## 4. Deck and turn rules
@@ -122,9 +122,9 @@ From top to bottom:
 5. **Bottom bar**: draw pile count (tap to view), player HP bar, actions left, and the **End Turn** button. Discard and exhaust counts are tappable too.
 6. **Hand**: cards fanned along the bottom edge, overlapping when there are many. Each card shows cost, name, short text and category.
 
-Cards show rarity as a small gem in the top-right corner (grey common, blue uncommon, gold rare; none on starter cards). A green name means upgraded.
+Cards show rarity as a small gem on the top-right corner of the frame (grey common, blue uncommon, gold rare; none on starter cards). A green name means upgraded. Each category has its own frame (§5.11), and the footer shows the category and the card's element.
 
-Units are plain colored boxes with a name for now (heroes one color, enemies another, boss and goblin outlined).
+Heroes stand on the island in a parchment frame with their portrait, name and stats; enemies are painted sprites in the sky above them. Bosses wear a gold crown and glow; the goblin glows green-gold.
 
 ### 5.8 Playing cards (press, drag, release)
 
@@ -148,12 +148,22 @@ Units are plain colored boxes with a name for now (heroes one color, enemies ano
 
 ### 5.10 Event and floor screens
 
-- **Title and spirit select** follow the round 4 art direction (`docs/art/round4/`): night sky with the twelve masks as faint constellations and "ZODIAC" in stars, then a parchment 3×4 grid of watercolor masks with the picked spirit's name, complexity (1–3 stars) and blurb. Both are drawn on a fixed 390×844 stage scaled to fit the screen. Masks are `BeastMask` (data in `src/data/beasts.ts`). Spirits other than Ox show placeholder text and can't begin a run yet. A `?seed=` applies to the first run started from the page.
+- **Title and spirit select** follow the round 4 art direction (`docs/art/round4/`): night sky with the twelve masks as faint constellations and "ZODIAC" in stars, then a parchment 3×4 grid of watercolor masks with the picked spirit's name, complexity (1–3 stars) and blurb. Both are laid out against the real screen, with 390×844 as the reference size: on the title the sky and earth span the whole width, the bands keep their 6:3:1 proportions of the height, and the masks and word sit in a centered column; on the select screen the parchment fills the screen, and the grid's rows share whatever height the detail panel leaves. Safe-area insets are respected. Masks are `BeastMask` (data in `src/data/beasts.ts`). Spirits other than Ox show placeholder text and can't begin a run yet. A `?seed=` applies to the first run started from the page.
 - **Card library** ("Card library" on spirit select): a design reference listing every pool in §7.3, with the built cards and a dashed slot for each card still to design. Filters: spirit, pool (base, signature, a mechanic, placeholder), type, rarity, and status (built / to design), all defaulting to All. Picking a spirit narrows the pools to its base, signature and 4 mechanics; the placeholder pool shows only with no spirit picked. Tapping a card shows its base and upgraded levels. Logic in `src/game/library.ts`.
 
-- **Floor screen**: the floor's 4 nodes shown as 4 tall tiles in a row (3 events and the fight), each with a name and one line of text. Done nodes are greyed out. Tap one to enter it.
+- **Floor screen**: the floor's 4 nodes shown as 4 tall parchment tiles in a row (3 events and the fight), each with a painted emblem (the fight shows its boss), a name and one line of text. Done nodes get a wax seal, and the won fight is greyed out. Tap one to enter it.
 - **Event screen**: a panel over the floor screen with the event's offers side by side (e.g. 3 cards) and a button under each (Buy 50g / Take / Upgrade / Remove), plus a close button that leaves the event.
 - Gold, HP and a Deck button (shows the whole deck) are visible on every screen.
+
+### 5.11 Art and theming
+
+The run carries the round 4 look: IM Fell English, parchment panels with ink borders, navy ink buttons, watercolor paint. IM Fell only has old-style figures, so digits come from a lining serif (a digits-only `@font-face`), and numbers in card text and on badges are set in a bold sans.
+
+- **Islands**: each island is a painted backdrop (`IslandScene`): a sky and a floating island. In a fight the island's ground lines up with the hero row, so heroes stand on it and enemies come from the sky. Sunset Isle: dusk sky, the sun setting behind the island, a stone lantern. Cloud Isle: daylight, cumulus banks, a waterfall off the edge. Astral Isle: the title's night sky, nebulae, constellations, glowing crystals; enemies get a pale rim so they read against the dark.
+- **Enemies** are watercolor-and-ink sprites with an idle motion (hover, breathe, float, flicker), drawn in `src/components/art/enemyArt.ts`. Their icons also show the next round's arrivals. Tapping one shows its sprite, a line of flavor (`blurb` in `src/data/enemies.ts`) and its stats. An enemy without art gets a plain shadow.
+- **Heroes**: a starting hero whose card id is a spirit uses its `BeastMask`; other heroes have painted portraits (`heroArt.ts`), with a hooded figure for heroes not drawn yet.
+- **Cards**: the category is the frame. Heroes: arched navy frame, portrait with attack and HP on its corners. Actions (standard cards): square crimson-ink frame. Equipment: chamfered bronze plate with rivets. The frame color fills the name band. The footer has the category icon and name (Hero / Action / Equipment), the hero's slots as diamonds, and the element badge (§7.3): Wood a green leaf, Fire a red flame, Earth an ochre mountain, Metal a silver bell, Water a blue drop; a colorless card shows an empty ring. The element also tints the top of the parchment.
+- **Art sheet**: `?art` shows every island, card, enemy, hero portrait, event emblem and icon on one page, for reviewing the art.
 
 ## 6. Units
 
@@ -191,7 +201,7 @@ The priest's text says "all units". I read it as all heroes, not enemies. **[ASS
 
 ### 6.2 Enemies
 
-Stats: `attack`, `hp`, `attacks`, plus flags `boss` and `goblin`. Around 5 regular types (e.g. small fast, big slow, tanky, multi-attack), one boss per island, one final boss, one goblin. Island scaling is a stat multiplier from `tuning.ts`.
+Stats: `attack`, `hp`, `attacks`, plus flags `boss` and `goblin`, and a `blurb` of flavor. Around 5 regular types (e.g. small fast, big slow, tanky, multi-attack), one boss per island, one final boss, one goblin. Island scaling is a stat multiplier from `tuning.ts`.
 
 ## 7. Cards
 
@@ -266,7 +276,17 @@ Spirit mechanics (`SPIRIT_MECHANICS` in `src/data/mechanics.ts`). Each signature
 | Dog | Rally | Guard | Sharpen | Alarm | Fetch |
 | Pig | Thick | Guard | Bulwark | Hoard | Gorge |
 
-**Elements are a card property.** Every card has one of the five Wu Xing elements. The elemental mechanics below are subdomains and set the element of every card in their pool. Cards in other pools get an element by flavor (Guard and Bulwark lean Earth, Rally and Flurry lean Metal, Tricks and Tempo can be anything), so all five elements stay present for Astral to count.
+**Elements are a card property.** Every card has one of the five Wu Xing elements. The elemental mechanics below are subdomains and set the element of every card in their pool (`MECHANIC_ELEMENT` in `src/data/mechanics.ts`, read through `cardElement` in `src/game/cards.ts`). Cards in other pools get an element by flavor, set as `element` on the card (Guard and Bulwark lean Earth, Rally and Flurry lean Metal, Tricks and Tempo can be anything), so all five elements stay present for Astral to count. A card with no element is colorless (Prank; Astral's colorless spells later).
+
+The Dawn pool, starter and placeholder cards got elements by flavor **[ASSUMED]**:
+
+| Element | Cards |
+|---|---|
+| Wood | Priest, Inspire, Haste, Early Bird, Morning Hay, Count the Days, Daybreak |
+| Fire | Spark, War Cry, Meteor, Crow Conductor, Starting Gun, Sunbreak Lance, Rekindle, Fire Blessing, Second Sunrise, Endless Sunrise |
+| Earth | Ox, Gore, Squire, Shield, Brace, Fortify, Harvest Caller, Trample, Bullheaded |
+| Metal | Javelin, Sword, Knight, Rally, Charge, Spear, Ole' Ironhoof, Stout Buckler, Möbius Belt, Rousing Gong |
+| Water | Snort, Rummage, Focus, Frost Blessing, Astral Blessing |
 
 | Element | Mechanics |
 |---|---|
@@ -395,15 +415,15 @@ A debug panel (toggle with `` ` ``): add gold, add any card, set HP, win current
 
 ## 10. Cut from the skeleton (keep for later)
 
-Playable zodiac classes other than Ox (the select screen exists) · signature cards and the other 23 mechanic pools · art and theming beyond the title and select screens, island variants · path forks on islands 2–3 · Mystic (transform) · Blessings · the free-promotion event, hero selling, and per-island recruit variants · recruit rerolls · chest variants (reroll, yes/no) · island- and act-specific events · hand bias for hands 2–3 · final money sink · scoring · status cards · saving a run in progress.
+Playable zodiac classes other than Ox (the select screen exists) · signature cards and the other 23 mechanic pools · path forks on islands 2–3 · Mystic (transform) · Blessings · the free-promotion event, hero selling, and per-island recruit variants · recruit rerolls · chest variants (reroll, yes/no) · island- and act-specific events · hand bias for hands 2–3 · final money sink · scoring · status cards · saving a run in progress.
 
 ### 10.1 Deferred work (noted, not started)
 
-- **Fit the title and spirit select to the real screen.** Both are drawn on a fixed 390×844 stage (`Stage.tsx`) and scaled uniformly, so other screen shapes get letterbox bars and small phones get everything shrunk. Do it properly: lay the screens out against the actual viewport (sky/cloud/earth bands as proportions of the height, the select grid and detail panel flowing to fill it), respect safe-area insets, and keep the 390×844 look as the reference size.
+None right now. (Fitting the title and spirit select to the real screen is done; see §5.10.)
 
 ## 11. Tests
 
-Deck piles (limbo, shuffle on empty, temp cards exhaust, Keep), hero insertion/replacement, round order and targeting, Dawn timing, every Dawn pool card (retriggers, echoes, the loop guard, watchers, Dusk before the hero phase, X cost), pool shape and the spirit/mechanic table, offers from the spirit's pools, unique cards, Knight's bonus on its attack, Priest's card counter, worn equipment within slots (1/2 by promotion) and unlimited equipment in a fight, a duplicate hero promotes, goblin entering on the right and leaving after one round, boss win and speed bonus, loss and round cap restore the pre-fight snapshot, damage preview matches the real battle phase, goblin gold, service price scaling (free uses don't raise the price), seeded runs reproduce exactly.
+Card elements (elemental pools set them, every built card but Prank has one, all five are present), deck piles (limbo, shuffle on empty, temp cards exhaust, Keep), hero insertion/replacement, round order and targeting, Dawn timing, every Dawn pool card (retriggers, echoes, the loop guard, watchers, Dusk before the hero phase, X cost), pool shape and the spirit/mechanic table, offers from the spirit's pools, unique cards, Knight's bonus on its attack, Priest's card counter, worn equipment within slots (1/2 by promotion) and unlimited equipment in a fight, a duplicate hero promotes, goblin entering on the right and leaving after one round, boss win and speed bonus, loss and round cap restore the pre-fight snapshot, damage preview matches the real battle phase, goblin gold, service price scaling (free uses don't raise the price), seeded runs reproduce exactly.
 
 ## 12. Open questions
 

@@ -8,6 +8,9 @@ import { cardName } from "../game/cards";
 import { canSmith, ownedUnique, promotes, smithPrice, tavernPrice } from "../game/events";
 import { floorCleared } from "../game/run";
 import type { CardInst, RunState } from "../game/types";
+import { eventArtFor } from "./art/eventArt";
+import { EnemySprite } from "./art/Portraits";
+import { Sprite } from "./art/Sprite";
 import { CardView } from "./CardView";
 import { Modal } from "./Modal";
 
@@ -17,11 +20,9 @@ export function FloorScreen({ run, onOpen, onNext }: { run: RunState; onOpen: (i
   return (
     <div className="floor">
       <div className="floor-head">
+        <p className="floor-isle">{ISLANDS[island - 1].name}</p>
         <h2>{final ? "The final boss" : `Floor ${run.floor}`}</h2>
-        <p className="muted">
-          Island {island} · {ISLANDS[island - 1].name}
-          {!final && " · Open every event and win the fight"}
-        </p>
+        {!final && <p className="floor-hint">Open every event and win the fight</p>}
       </div>
       <div className={`tiles ${final ? "single" : ""}`}>
         {run.nodes.map((node, i) => {
@@ -31,6 +32,9 @@ export function FloorScreen({ run, onOpen, onNext }: { run: RunState; onOpen: (i
             return (
               <button key={i} className={`tile fight ${node.done ? "done" : ""}`} disabled={node.done} onClick={() => onOpen(i)}>
                 <span className="tile-kind">Fight</span>
+                <span className="tile-art">
+                  <EnemySprite id={boss.id} still={node.done} />
+                </span>
                 <span className="tile-name">{def.name}</span>
                 <span className="tile-line">Boss: {boss.name}</span>
                 {node.done && <span className="tile-done">✓</span>}
@@ -41,6 +45,9 @@ export function FloorScreen({ run, onOpen, onNext }: { run: RunState; onOpen: (i
           return (
             <button key={i} className={`tile event ev-${node.kind} ${node.done ? "visited" : ""}`} onClick={() => onOpen(i)}>
               <span className="tile-kind">Event</span>
+              <span className="tile-art">
+                <Sprite art={eventArtFor(node.kind)} still />
+              </span>
               <span className="tile-name">{ev.name}</span>
               <span className="tile-line">{ev.line}</span>
               {node.done && <span className="tile-done">✓</span>}
@@ -83,26 +90,36 @@ export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }
     <div className="backdrop">
       <div className="panel event-panel" role="dialog" aria-label={info.name}>
         <div className="panel-head">
-          <h2>{info.name}</h2>
+          <div className="title">
+            <span className="event-art">
+              <Sprite art={eventArtFor(ev.kind)} still />
+            </span>
+            <h2>{info.name}</h2>
+          </div>
           <button className="close" onClick={onClose} aria-label="Leave">
             Leave
           </button>
         </div>
         <p className="muted">{info.line}</p>
         {deckService ? (
-          <DeckService
-            cards={smith ? run.deck.filter(canSmith) : run.deck}
-            verb={smith ? "upgrade" : "remove"}
-            costLabel={costLabel}
-            onPick={setChosen}
-          />
+          <DeckService cards={smith ? run.deck.filter(canSmith) : run.deck} verb={smith ? "upgrade" : "remove"} costLabel={costLabel} onPick={setChosen} />
         ) : ev.offers.length === 0 ? (
           <p className="muted">{ev.kind === "recruit" ? "Every hero you could recruit is already promoted." : "Nothing on offer."}</p>
         ) : (
           <div className="offers">
             {ev.offers.map((o, i) => {
               const shop = ev.kind === "cardShop" || ev.kind === "equipShop";
-              const label = o.sold ? (shop ? "Sold" : "Taken") : ownedUnique(run, o.card) ? "Owned" : shop ? `Buy · ${o.price}g` : promotes(run, o.card) ? "Promote" : "Take";
+              const label = o.sold
+                ? shop
+                  ? "Sold"
+                  : "Taken"
+                : ownedUnique(run, o.card)
+                  ? "Owned"
+                  : shop
+                    ? `Buy · ${o.price}g`
+                    : promotes(run, o.card)
+                      ? "Promote"
+                      : "Take";
               return (
                 <div key={o.card.uid} className={`offer ${o.sold ? "sold" : ""}`}>
                   <CardView card={o.card} onClick={() => onCard(o.card)} />

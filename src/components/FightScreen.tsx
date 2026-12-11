@@ -4,6 +4,7 @@ import { TUNING } from "../data/tuning";
 import { isHero } from "../game/cards";
 import { canAfford, isValidTarget, previewBattle, validTargets, view } from "../game/fight";
 import type { CardInst, FightState, PlayTarget, Step, Unit } from "../game/types";
+import { EnemySprite } from "./art/Portraits";
 import { CardView } from "./CardView";
 import { UnitView, type UnitFx } from "./UnitView";
 
@@ -20,6 +21,8 @@ interface Props {
   onCard: (card: CardInst) => void;
   onUnit: (unit: Unit) => void;
   onPile: (pile: Pile) => void;
+  /** Reports where the island's ground should meet the hero row, in px from the top of the app column. */
+  onHorizon?: (y: number) => void;
 }
 
 interface Drag {
@@ -67,7 +70,7 @@ function fxFor(step: Step | null): Map<number, UnitFx> {
 
 const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
-export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, onCard, onUnit, onPile }: Props) {
+export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, onCard, onUnit, onPile, onHorizon }: Props) {
   const v = step ? step.view : view(fight);
   const interactive = !step && fight.status === "player";
   const preview = useMemo(() => (interactive ? previewBattle(fight) : null), [fight, interactive]);
@@ -79,6 +82,23 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   dragRef.current = drag;
+
+  // The heroes stand on the island: its ground line follows the hero row wherever the layout puts it.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const app = root?.closest(".app");
+    const row = root?.querySelector(".row.heroes");
+    if (!root || !app || !row || !onHorizon) return;
+    const measure = () => {
+      const a = app.getBoundingClientRect();
+      const r = row.getBoundingClientRect();
+      onHorizon(Math.round(r.top - a.top + r.height * 0.62));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(root);
+    return () => ro.disconnect();
+  }, [onHorizon]);
 
   // ---------- floating numbers and banners ----------
 
@@ -110,11 +130,24 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
     } else if (ev.t === "gold") {
       // Fight rewards come in a burst; stack them under the victory banner instead of on top of each other.
       const dy = ev.label === "Victory" ? 0 : 40;
-      push(ev.uid ? unitAt(ev.uid) : at(root.querySelector(".row.heroes"), dy, 0), `+${ev.amount}g${ev.uid ? "" : ` ${ev.label}`}`, ev.uid ? "gold" : "gold loose");
+      push(
+        ev.uid ? unitAt(ev.uid) : at(root.querySelector(".row.heroes"), dy, 0),
+        `+${ev.amount}g${ev.uid ? "" : ` ${ev.label}`}`,
+        ev.uid ? "gold" : "gold loose",
+      );
     } else if (ev.t === "playerHit") {
       push(at(hpRef.current, -10), `−${ev.amount}`, "dmg player");
     } else if (ev.t === "phase") {
-      const text = ev.phase === "start" ? `Round ${ev.round}` : ev.phase === "dusk" ? "Dusk" : ev.phase === "hero" ? "Heroes attack" : ev.phase === "enemy" ? "Enemies attack" : "";
+      const text =
+        ev.phase === "start"
+          ? `Round ${ev.round}`
+          : ev.phase === "dusk"
+            ? "Dusk"
+            : ev.phase === "hero"
+              ? "Heroes attack"
+              : ev.phase === "enemy"
+                ? "Enemies attack"
+                : "";
       if (text) push(center(), text, "banner");
     } else if (ev.t === "win") push(at(root.querySelector(".row.heroes"), -56, 0), "Victory!", "banner win");
     else if (ev.t === "lose") push(center(), "Defeated", "banner lose");
@@ -218,9 +251,7 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
   });
   if (heroDrag) heroRow.push(<Gap key="glast" index={v.heroes.length} end hover={sameTarget(drag!.hover, { k: "gap", index: v.heroes.length })} />);
 
-  const durations = Object.fromEntries(
-    Object.entries(TUNING.anim).map(([k, ms]) => [`--d-${k}`, `${speed ? ms / speed : 0}ms`]),
-  ) as CSSProperties;
+  const durations = Object.fromEntries(Object.entries(TUNING.anim).map(([k, ms]) => [`--d-${k}`, `${speed ? ms / speed : 0}ms`])) as CSSProperties;
 
   return (
     <div className="fight" ref={rootRef} style={durations}>
@@ -238,8 +269,8 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
             {next.map((id, i) => {
               const d = enemyDef(id);
               return (
-                <i key={i} className={d.boss ? "boss" : d.goblin ? "goblin" : ""}>
-                  {d.name.replace(/^The /, "").charAt(0)}
+                <i key={i} className={d.boss ? "boss" : d.goblin ? "goblin" : ""} title={d.name}>
+                  <EnemySprite id={id} still />
                 </i>
               );
             })}
@@ -260,50 +291,60 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
 
       <div className="board" ref={boardRef} data-area>
         <div className="row enemies">{v.enemies.length ? v.enemies.map(renderUnit) : <span className="row-empty">No enemies</span>}</div>
-        <div className={`row heroes ${heroDrag ? "dragging" : ""}`}>
-          {heroRow.length ? heroRow : <span className="row-empty">Drag a hero here</span>}
+        <div className={`row heroes ${heroDrag ? "dragging" : ""}`}>{heroRow.length ? heroRow : <span className="row-empty">Drag a hero here</span>}</div>
+      </div>
+
+      <div className="fight-bottom">
+        <div className={`hpbar ${playerHit ? "fx-hit" : ""}`} ref={hpRef}>
+          <div className="hpfill" style={{ width: `${(100 * v.playerHp) / v.maxHp}%` }} />
+          {preview && preview.player > 0 && (
+            <div
+              className="hppreview"
+              style={{
+                left: `${(100 * Math.max(0, v.playerHp - preview.player)) / v.maxHp}%`,
+                width: `${(100 * Math.min(v.playerHp, preview.player)) / v.maxHp}%`,
+              }}
+            />
+          )}
+          <span className="hptext">
+            HP {v.playerHp}/{v.maxHp}
+            {preview && preview.player > 0 && <b> −{preview.player}</b>}
+          </span>
         </div>
-      </div>
 
-      <div className={`hpbar ${playerHit ? "fx-hit" : ""}`} ref={hpRef}>
-        <div className="hpfill" style={{ width: `${(100 * v.playerHp) / v.maxHp}%` }} />
-        {preview && preview.player > 0 && (
-          <div className="hppreview" style={{ left: `${(100 * Math.max(0, v.playerHp - preview.player)) / v.maxHp}%`, width: `${(100 * Math.min(v.playerHp, preview.player)) / v.maxHp}%` }} />
-        )}
-        <span className="hptext">
-          HP {v.playerHp}/{v.maxHp}
-          {preview && preview.player > 0 && <b> −{preview.player}</b>}
-        </span>
-      </div>
+        <div className="controls">
+          <button className="pile" onClick={() => onPile("draw")}>
+            Draw <b>{v.counts.draw}</b>
+          </button>
+          <button className="pile" onClick={() => onPile("discard")}>
+            Discard <b>{v.counts.discard}</b>
+          </button>
+          <button className="pile" onClick={() => onPile("exhaust")}>
+            Exhaust <b>{v.counts.exhaust}</b>
+          </button>
+          <span className="spacer" />
+          <span className="actions-left" title="Actions left">
+            {v.actions <= 5 ? (
+              Array.from({ length: Math.max(v.actions, TUNING.actionsPerTurn) }, (_, i) => <i key={i} className={i < v.actions ? "on" : ""} />)
+            ) : (
+              <b>{v.actions}</b>
+            )}
+          </span>
+          <button className="end-turn" disabled={!interactive} onClick={onEndTurn}>
+            End turn
+          </button>
+        </div>
 
-      <div className="controls">
-        <button className="pile" onClick={() => onPile("draw")}>
-          Draw <b>{v.counts.draw}</b>
-        </button>
-        <button className="pile" onClick={() => onPile("discard")}>
-          Discard <b>{v.counts.discard}</b>
-        </button>
-        <button className="pile" onClick={() => onPile("exhaust")}>
-          Exhaust <b>{v.counts.exhaust}</b>
-        </button>
-        <span className="spacer" />
-        <span className="actions-left" title="Actions left">
-          {v.actions <= 5 ? Array.from({ length: Math.max(v.actions, TUNING.actionsPerTurn) }, (_, i) => <i key={i} className={i < v.actions ? "on" : ""} />) : <b>{v.actions}</b>}
-        </span>
-        <button className="end-turn" disabled={!interactive} onClick={onEndTurn}>
-          End turn
-        </button>
+        <Hand
+          cards={v.hand}
+          dragging={drag?.active ? drag.card.uid : null}
+          playable={(c) => interactive && canAfford(fight, c) && validTargets(fight, c).length > 0}
+          onDown={down}
+          onMove={move}
+          onUp={up}
+          onCancel={cancel}
+        />
       </div>
-
-      <Hand
-        cards={v.hand}
-        dragging={drag?.active ? drag.card.uid : null}
-        playable={(c) => interactive && canAfford(fight, c) && validTargets(fight, c).length > 0}
-        onDown={down}
-        onMove={move}
-        onUp={up}
-        onCancel={cancel}
-      />
 
       {drag?.active && (
         <div className="ghost" style={{ left: drag.x, top: drag.y }}>

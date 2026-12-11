@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { ArtDefs } from "./components/art/ArtDefs";
+import { ArtSheet } from "./components/art/ArtSheet";
+import { StatIcon } from "./components/art/Icons";
+import { IslandScene } from "./components/art/IslandScene";
 import { CardLibrary } from "./components/CardLibrary";
 import { ClassSelect } from "./components/ClassSelect";
 import { TitleScreen } from "./components/TitleScreen";
@@ -58,7 +62,19 @@ function loadSpeed(): number {
 
 const speedLabel = (s: number) => (s ? `${s}x` : "instant");
 
+/** `?art` shows the art reference sheet instead of the game. */
+const ART_SHEET = new URLSearchParams(location.search).has("art");
+
 export function App() {
+  return (
+    <>
+      <ArtDefs />
+      {ART_SHEET ? <ArtSheet /> : <Game />}
+    </>
+  );
+}
+
+function Game() {
   const [front, setFront] = useState<Front>("title");
   // The first run of the page uses `?seed=` if given; later ones are random.
   const [pendingSeed, setPendingSeed] = useState(seedParam);
@@ -67,6 +83,8 @@ export function App() {
   const [speed, setSpeed] = useState(loadSpeed);
   const [dialogs, setDialogs] = useState<Dialog[]>([]);
   const [debug, setDebug] = useState(false);
+  // Where the island ground meets the hero row in a fight (reported by FightScreen).
+  const [horizon, setHorizon] = useState<number | null>(null);
 
   const step = anim ? anim.steps[anim.i] : null;
   const open = (d: Dialog) => setDialogs((ds) => [...ds, d]);
@@ -114,6 +132,7 @@ export function App() {
   const gold = run.gold + (fight ? (step ? step.view.gold : fight.gold) : 0);
   const hp = fight ? (step ? step.view.playerHp : fight.playerHp) : run.maxHp;
   const theme = ISLANDS[island - 1];
+  const sceneHorizon = run.screen === "fight" && horizon !== null ? `${horizon}px` : "66%";
   const fightOver = fight && !anim && fight.status !== "player";
 
   if (front === "title") return <TitleScreen onBegin={() => setFront("select")} />;
@@ -121,13 +140,18 @@ export function App() {
   if (front === "library") return <CardLibrary onBack={() => setFront("select")} />;
 
   return (
-    <div className="app" style={{ "--bg-1": theme.bg1, "--bg-2": theme.bg2 } as CSSProperties}>
+    <div className={`app island-${island}`}>
+      <IslandScene island={island} horizon={sceneHorizon} />
       <header className="topbar">
         <span className="gold" key={gold}>
-          {gold}g
+          <StatIcon kind="coin" />
+          {gold}
         </span>
-        <span className="where">{run.floor >= FINAL_FLOOR ? `Island ${island} · Final boss` : `Island ${island} · Floor ${run.floor}`}</span>
-        <span className="hp-top">♥ {hp}</span>
+        <span className="where">{run.floor >= FINAL_FLOOR ? `${theme.name} · Final boss` : `${theme.name} · Floor ${run.floor}`}</span>
+        <span className="hp-top">
+          <StatIcon kind="heart" />
+          {hp}
+        </span>
         <button onClick={() => open({ k: "deck" })}>Deck</button>
         <button onClick={() => open({ k: "menu" })} aria-label="Menu">
           ☰
@@ -145,10 +169,16 @@ export function App() {
             onEndTurn={() => apply(fightEndTurn(run))}
             onCard={(card) => open({ k: "card", card })}
             onUnit={(unit) => open({ k: "unit", unit })}
+            onHorizon={setHorizon}
             onPile={(p: Pile) => {
               const v = fight;
               if (p === "draw")
-                open({ k: "list", title: "Draw pile", cards: [...v.draw].sort((a, b) => a.id.localeCompare(b.id)), note: "Shown in a fixed order, not the draw order." });
+                open({
+                  k: "list",
+                  title: "Draw pile",
+                  cards: [...v.draw].sort((a, b) => a.id.localeCompare(b.id)),
+                  note: "Shown in a fixed order, not the draw order.",
+                });
               else open({ k: "list", title: p === "discard" ? "Discard pile" : "Exhausted", cards: p === "discard" ? v.discard : v.exhaust });
             }}
           />
@@ -175,10 +205,23 @@ export function App() {
       {dialogs.map((d, i) => {
         if (d.k === "card") return <CardDetail key={i} card={d.card} onClose={closeTop} />;
         if (d.k === "unit") return <UnitDetail key={i} unit={d.unit} onClose={closeTop} />;
-        if (d.k === "deck") return <DeckDialog key={i} run={run} onCard={(card) => open({ k: "card", card })} onHero={(h) => open({ k: "gear", heroUid: h.uid })} onClose={closeTop} />;
+        if (d.k === "deck")
+          return (
+            <DeckDialog key={i} run={run} onCard={(card) => open({ k: "card", card })} onHero={(h) => open({ k: "gear", heroUid: h.uid })} onClose={closeTop} />
+          );
         if (d.k === "gear")
-          return <GearDialog key={i} run={run} heroUid={d.heroUid} onWear={(g) => setRun(wearGear(run, g, d.heroUid))} onTakeOff={(g) => setRun(takeOffGear(run, g))} onClose={closeTop} />;
-        if (d.k === "list") return <CardList key={i} title={d.title} cards={d.cards} note={d.note} onCard={(card) => open({ k: "card", card })} onClose={closeTop} />;
+          return (
+            <GearDialog
+              key={i}
+              run={run}
+              heroUid={d.heroUid}
+              onWear={(g) => setRun(wearGear(run, g, d.heroUid))}
+              onTakeOff={(g) => setRun(takeOffGear(run, g))}
+              onClose={closeTop}
+            />
+          );
+        if (d.k === "list")
+          return <CardList key={i} title={d.title} cards={d.cards} note={d.note} onCard={(card) => open({ k: "card", card })} onClose={closeTop} />;
         return (
           <Menu
             key={i}

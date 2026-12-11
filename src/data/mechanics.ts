@@ -1,3 +1,4 @@
+import type { Element } from "../game/types";
 import type { BeastKind } from "./beasts";
 
 // Card design structure (SPEC §7.3). Each spirit has 4 mechanics plus a signature, and each
@@ -31,6 +32,19 @@ export const MECHANICS = {
   hoard: "Hoard",
 } as const;
 export type Mechanic = keyof typeof MECHANICS;
+
+/** Elemental mechanics set the element of every card in their pool (SPEC §7.3). Other pools give each card one by flavor. */
+export const MECHANIC_ELEMENT: Partial<Record<Mechanic, Element>> = {
+  healing: "wood",
+  poison: "wood",
+  blast: "fire",
+  burn: "fire",
+  thick: "earth",
+  ward: "metal",
+  sharpen: "metal",
+  chill: "water",
+  hex: "water",
+};
 
 export const SPIRIT_MECHANICS: Record<BeastKind, [Mechanic, Mechanic, Mechanic, Mechanic]> = {
   rat: ["poison", "chill", "draw", "plunder"],

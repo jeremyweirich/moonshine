@@ -1,4 +1,4 @@
-import type { Ability, CardDef, CardLevel, Effect, Rarity } from "../../game/types";
+import type { Ability, CardDef, CardLevel, Effect, Element, Rarity } from "../../game/types";
 
 // The Dawn pool (Ox and Rooster). 20 cards: 4 heroes, 6 equipment, 10 standard cards (SPEC §7.4).
 
@@ -28,7 +28,7 @@ function card(id: string, name: string, rarity: Rarity, base: CardLevel, up?: Pa
   return { id, name, category: "standard", rarity, pool: "dawn", base, up: up && { ...base, ...up }, ...extra };
 }
 
-export const DAWN_POOL: CardDef[] = [
+const DAWN_CARDS: CardDef[] = [
   // Heroes
   hero("earlyBird", "Early Bird", "common", [1, 1], [2, 5, 3, 7], [dawn(buff(1, 3)), dawn(buff(2, 6))]),
   hero("ironhoof", "Ole' Ironhoof", "uncommon", [2, 1], [5, 2, 6, 4], [
@@ -77,3 +77,29 @@ export const DAWN_POOL: CardDef[] = [
     effects: [{ k: "triggerDawn", all: true, times: 1, x: true }],
   }),
 ];
+
+/** Dawn isn't an elemental mechanic, so each card gets an element by flavor [ASSUMED]. */
+const ELEMENT: Record<string, Element> = {
+  earlyBird: "wood",
+  ironhoof: "metal",
+  harvestCaller: "earth",
+  crowConductor: "fire",
+  morningHay: "wood",
+  stoutBuckler: "metal",
+  startingGun: "fire",
+  sunbreakLance: "fire",
+  mobiusBelt: "metal",
+  rousingGong: "metal",
+  rekindle: "fire",
+  countTheDays: "wood",
+  trample: "earth",
+  fireBlessing: "fire",
+  frostBlessing: "water",
+  bullheaded: "earth",
+  daybreak: "wood",
+  secondSunrise: "fire",
+  astralBlessing: "water",
+  endlessSunrise: "fire",
+};
+
+export const DAWN_POOL: CardDef[] = DAWN_CARDS.map((c) => ({ ...c, element: ELEMENT[c.id] }));

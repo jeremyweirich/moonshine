@@ -2,6 +2,8 @@
 
 export type Rarity = "starter" | "common" | "uncommon" | "rare";
 export type Category = "standard" | "hero" | "equipment";
+/** The five Wu Xing elements (SPEC §7.3). A card with none is colorless. */
+export type Element = "wood" | "fire" | "earth" | "metal" | "water";
 /** What a card is dropped on. Hero cards ignore this: they go into a gap in the hero row. */
 export type TargetKind = "none" | "enemy" | "ally" | "any";
 
@@ -79,6 +81,8 @@ export interface CardDef {
   pool?: string;
   /** You can only have one copy in your deck. */
   unique?: boolean;
+  /** Unset: the pool's element if it is an elemental mechanic (MECHANIC_ELEMENT), otherwise colorless. */
+  element?: Element;
   base: CardLevel;
   /** Missing: the card can't be upgraded. */
   up?: CardLevel;
@@ -101,6 +105,8 @@ export interface EnemyDef {
   attacks?: number;
   boss?: boolean;
   goblin?: boolean;
+  /** Flavor text for the unit details. */
+  blurb?: string;
 }
 
 export interface Arrival {

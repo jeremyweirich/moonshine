@@ -1,9 +1,5 @@
-// Islands differ only by numbers (tuning.ts) in the skeleton; this is just the label and colors.
-export const ISLANDS = [
-  { name: "Sunset", bg1: "#5a3550", bg2: "#1a1220" },
-  { name: "Clouds", bg1: "#3b4f6e", bg2: "#121824" },
-  { name: "Astral", bg1: "#33295c", bg2: "#0b0918" },
-];
+// Islands differ by numbers (tuning.ts) and by look: each has its own painted backdrop (components/art/IslandScene).
+export const ISLANDS = [{ name: "Sunset Isle" }, { name: "Cloud Isle" }, { name: "Astral Isle" }];
 
 export const FLOORS_PER_ISLAND = 4;
 export const ISLAND_COUNT = 3;

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { DEFAULT_SPIRIT, SPIRITS, type BeastKind } from "../data/beasts";
 import { BeastMask } from "./BeastMask";
-import { Stage } from "./Stage";
 
 // Spirit select (art direction round 4, docs/art/round4/Select4.dc.html): a 3×4 grid of masks on parchment,
-// and a detail panel with the picked spirit's name, complexity and blurb.
+// and a detail panel with the picked spirit's name, complexity and blurb. The parchment fills the screen; the grid
+// and panel sit in a centered column, and the grid's rows share whatever height the panel leaves.
 
 /** Small vertical offsets so the grid feels hand-placed (no rotation). */
 const TILE_DY = [2, -3, 4, -2, 3, -4, 3, -1, 2, -3, 4, -2];
@@ -15,8 +15,8 @@ export function ClassSelect({ onBegin, onBack, onLibrary }: { onBegin: (spirit: 
   const [picked, setPicked] = useState<BeastKind>(DEFAULT_SPIRIT);
   const spirit = SPIRITS.find((s) => s.kind === picked)!;
   return (
-    <Stage className="select-stage" outside="#C9AE80">
-      <svg aria-hidden="true" width="390" height="844" className="select-paper">
+    <div className="select-screen">
+      <svg aria-hidden="true" className="select-paper" viewBox="0 0 390 844" preserveAspectRatio="none">
         <defs>
           <filter id="s4-rough" x="-10%" y="-10%" width="120%" height="120%">
             <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves={2} seed={8} result="n" />
@@ -37,62 +37,69 @@ export function ClassSelect({ onBegin, onBack, onLibrary }: { onBegin: (spirit: 
         <circle cx="60" cy="820" r="120" fill="#5A4A7A" opacity="0.12" filter="url(#s4-wash)" />
         <rect width="390" height="844" filter="url(#s4-grain)" opacity="0.4" style={{ mixBlendMode: "multiply" }} />
       </svg>
-
-      <div className="select-grid">
-        {SPIRITS.map((s, i) => {
-          const on = s.kind === picked;
-          return (
-            <button
-              key={s.kind}
-              className={`select-tile ${on ? "on" : ""}`}
-              aria-pressed={on}
-              aria-label={s.name}
-              onClick={() => setPicked(s.kind)}
-              style={{ transform: `translateY(${TILE_DY[i]}px)` }}
-            >
-              <svg aria-hidden="true" viewBox="0 0 112 134" preserveAspectRatio="none" className="select-frame">
-                <path d="M4 4L108 4L108 130L4 130Z" fill="none" stroke={on ? "#8E2A26" : "rgba(30,22,18,0.55)"} strokeWidth={on ? 3 : 1.4} filter="url(#s4-rough)" />
-              </svg>
-              <div className="select-mask">
-                <BeastMask kind={s.kind} look="ink" />
-              </div>
-              <span className="select-name">{s.name}</span>
-              {on && <div className="select-seal" aria-hidden="true" />}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="select-detail">
-        <svg aria-hidden="true" viewBox="0 0 358 200" preserveAspectRatio="none" className="select-frame">
-          <path d="M3 3L355 3L355 197L3 197Z" fill="rgba(30,22,18,0.06)" stroke="#1E1612" strokeWidth="2" filter="url(#s4-rough)" />
-        </svg>
-        <div className="select-head">
-          <span className="select-title">{spirit.name}</span>
-          <div className="select-complexity">
-            <span>Complexity</span>
-            <div role="img" aria-label={`Complexity ${spirit.complexity} of 3`} className="select-stars">
-              {[0, 1, 2].map((k) => (
-                <svg key={k} aria-hidden="true" viewBox="0 0 20 20">
-                  <path d={STAR_PATH} fill={k < spirit.complexity ? "#C9932E" : "transparent"} stroke="#5A4020" strokeWidth="1.3" strokeLinejoin="round" />
+      <div className="select-col">
+        <div className="select-grid">
+          {SPIRITS.map((s, i) => {
+            const on = s.kind === picked;
+            return (
+              <button
+                key={s.kind}
+                className={`select-tile ${on ? "on" : ""}`}
+                aria-pressed={on}
+                aria-label={s.name}
+                onClick={() => setPicked(s.kind)}
+                style={{ transform: `translateY(${TILE_DY[i]}px)` }}
+              >
+                <svg aria-hidden="true" viewBox="0 0 112 134" preserveAspectRatio="none" className="select-frame">
+                  <path
+                    d="M4 4L108 4L108 130L4 130Z"
+                    fill="none"
+                    stroke={on ? "#8E2A26" : "rgba(30,22,18,0.55)"}
+                    strokeWidth={on ? 3 : 1.4}
+                    filter="url(#s4-rough)"
+                  />
                 </svg>
-              ))}
+                <div className="select-mask">
+                  <BeastMask kind={s.kind} look="ink" />
+                </div>
+                <span className="select-name">{s.name}</span>
+                {on && <div className="select-seal" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="select-detail">
+          <svg aria-hidden="true" viewBox="0 0 358 200" preserveAspectRatio="none" className="select-frame">
+            <path d="M3 3L355 3L355 197L3 197Z" fill="rgba(30,22,18,0.06)" stroke="#1E1612" strokeWidth="2" filter="url(#s4-rough)" />
+          </svg>
+          <div className="select-head">
+            <span className="select-title">{spirit.name}</span>
+            <div className="select-complexity">
+              <span>Complexity</span>
+              <div role="img" aria-label={`Complexity ${spirit.complexity} of 3`} className="select-stars">
+                {[0, 1, 2].map((k) => (
+                  <svg key={k} aria-hidden="true" viewBox="0 0 20 20">
+                    <path d={STAR_PATH} fill={k < spirit.complexity ? "#C9932E" : "transparent"} stroke="#5A4020" strokeWidth="1.3" strokeLinejoin="round" />
+                  </svg>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-        <p className="select-blurb">{spirit.blurb}</p>
-        <div className="select-actions">
-          <button className="select-back" onClick={onBack}>
-            Back
-          </button>
-          <button className="select-back" onClick={onLibrary}>
-            Card library
-          </button>
-          <button className="ink-btn" disabled={!spirit.playable} onClick={() => onBegin(picked)}>
-            {spirit.playable ? "Begin" : "Not yet"}
-          </button>
+          <p className="select-blurb">{spirit.blurb}</p>
+          <div className="select-actions">
+            <button className="select-back" onClick={onBack}>
+              Back
+            </button>
+            <button className="select-back" onClick={onLibrary}>
+              Card library
+            </button>
+            <button className="ink-btn" disabled={!spirit.playable} onClick={() => onBegin(picked)}>
+              {spirit.playable ? "Begin" : "Not yet"}
+            </button>
+          </div>
         </div>
       </div>
-    </Stage>
+    </div>
   );
 }

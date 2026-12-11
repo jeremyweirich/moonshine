@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { ALL_CARDS, cardDef } from "../data/cards";
+import { enemyDef } from "../data/enemies";
 import { FINAL_FLOOR } from "../data/islands";
 import { abilityText, cardName, isEquipment, isHero } from "../game/cards";
 import { canWear, gearOn, heroSlots, pointsUsed } from "../game/run";
 import type { CardInst, FightState, RunState, Unit } from "../game/types";
+import { EnemySprite, HeroPortrait } from "./art/Portraits";
 import { CardView } from "./CardView";
 import { Modal } from "./Modal";
 
@@ -40,29 +42,36 @@ export function CardDetail({ card, onClose }: { card: CardInst; onClose: () => v
 export function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void }) {
   return (
     <Modal title={unit.name} onClose={onClose}>
-      <p>
-        Attack <b>{unit.attack}</b>
-        {unit.attacks > 1 && <> × {unit.attacks}</>} · HP <b>{unit.hp}</b>/{unit.maxHp}
-        {unit.shield > 0 && (
-          <>
-            {" "}
-            · Shield <b>{unit.shield}</b>
-          </>
-        )}
-      </p>
-      {unit.boss && <p>Boss. Kill it to win the fight.</p>}
-      {unit.goblin && <p>Treasure goblin. Drops gold as it takes damage, more if killed. Leaves at the end of the round. Doesn't attack.</p>}
-      {unit.abilities.map((a, i) => (
-        <p key={i}>
-          {abilityText(a)}
-          {a.trigger.k === "everyNCards" && <span className="muted"> ({unit.counter % a.trigger.n}/{a.trigger.n})</span>}
-        </p>
-      ))}
-      {unit.side === "hero" && (
-        <p className="muted">
-          Equipment: {unit.equipment.length ? unit.equipment.map(cardName).join(", ") : "none"}
-        </p>
-      )}
+      <div className="unit-detail">
+        <div className="unit-detail-art">{unit.side === "hero" ? <HeroPortrait id={unit.id} /> : <EnemySprite id={unit.id} />}</div>
+        <div>
+          {unit.side === "enemy" && enemyDef(unit.id).blurb && <p className="unit-blurb">{enemyDef(unit.id).blurb}</p>}
+          <p>
+            Attack <b>{unit.attack}</b>
+            {unit.attacks > 1 && <> × {unit.attacks}</>} · HP <b>{unit.hp}</b>/{unit.maxHp}
+            {unit.shield > 0 && (
+              <>
+                {" "}
+                · Shield <b>{unit.shield}</b>
+              </>
+            )}
+          </p>
+          {unit.boss && <p>Boss. Kill it to win the fight.</p>}
+          {unit.goblin && <p>Treasure goblin. Drops gold as it takes damage, more if killed. Leaves at the end of the round. Doesn't attack.</p>}
+          {unit.abilities.map((a, i) => (
+            <p key={i}>
+              {abilityText(a)}
+              {a.trigger.k === "everyNCards" && (
+                <span className="muted">
+                  {" "}
+                  ({unit.counter % a.trigger.n}/{a.trigger.n})
+                </span>
+              )}
+            </p>
+          ))}
+          {unit.side === "hero" && <p className="muted">Equipment: {unit.equipment.length ? unit.equipment.map(cardName).join(", ") : "none"}</p>}
+        </div>
+      </div>
       <div className="actions">
         <button className="primary" onClick={onClose}>
           OK
@@ -72,7 +81,17 @@ export function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void 
   );
 }
 
-export function DeckDialog({ run, onCard, onHero, onClose }: { run: RunState; onCard: (c: CardInst) => void; onHero: (c: CardInst) => void; onClose: () => void }) {
+export function DeckDialog({
+  run,
+  onCard,
+  onHero,
+  onClose,
+}: {
+  run: RunState;
+  onCard: (c: CardInst) => void;
+  onHero: (c: CardInst) => void;
+  onClose: () => void;
+}) {
   const inFight = !!run.fight;
   const nameOf = (uid: number) => {
     const c = run.deck.find((d) => d.uid === uid);
@@ -85,9 +104,7 @@ export function DeckDialog({ run, onCard, onHero, onClose }: { run: RunState; on
         {run.deck.map((c) => (
           <div key={c.uid} className="deck-card">
             <CardView card={c} onClick={() => (isHero(c) && !inFight ? onHero(c) : onCard(c))} />
-            <span className="caption">
-              {isHero(c) ? `Gear ${pointsUsed(run, c.uid)}/${heroSlots(c)}` : c.on !== undefined ? `On ${nameOf(c.on)}` : ""}
-            </span>
+            <span className="caption">{isHero(c) ? `Gear ${pointsUsed(run, c.uid)}/${heroSlots(c)}` : c.on !== undefined ? `On ${nameOf(c.on)}` : ""}</span>
           </div>
         ))}
       </div>
@@ -101,7 +118,19 @@ export function DeckDialog({ run, onCard, onHero, onClose }: { run: RunState; on
 }
 
 /** Out of combat: choose what a hero wears. Worn gear isn't drawn; it comes into play with the hero. */
-export function GearDialog({ run, heroUid, onWear, onTakeOff, onClose }: { run: RunState; heroUid: number; onWear: (gear: number) => void; onTakeOff: (gear: number) => void; onClose: () => void }) {
+export function GearDialog({
+  run,
+  heroUid,
+  onWear,
+  onTakeOff,
+  onClose,
+}: {
+  run: RunState;
+  heroUid: number;
+  onWear: (gear: number) => void;
+  onTakeOff: (gear: number) => void;
+  onClose: () => void;
+}) {
   const hero = run.deck.find((c) => c.uid === heroUid);
   if (!hero) return null;
   const worn = gearOn(run, heroUid);
@@ -111,7 +140,9 @@ export function GearDialog({ run, heroUid, onWear, onTakeOff, onClose }: { run: 
     <Modal title={`${cardName(hero)}: gear`} onClose={onClose}>
       <p>
         Points <b>{pointsUsed(run, heroUid)}</b>/{heroSlots(hero)}{" "}
-        <span className="muted small">Each piece costs its card cost. Worn gear isn't drawn: it comes into play on the hero. In a fight, any hero can take any amount.</span>
+        <span className="muted small">
+          Each piece costs its card cost. Worn gear isn't drawn: it comes into play on the hero. In a fight, any hero can take any amount.
+        </span>
       </p>
       <h3 className="sub">Wearing · tap to take off</h3>
       {worn.length ? (
@@ -148,7 +179,19 @@ export function GearDialog({ run, heroUid, onWear, onTakeOff, onClose }: { run: 
   );
 }
 
-export function CardList({ title, cards, note, onCard, onClose }: { title: string; cards: CardInst[]; note?: string; onCard: (c: CardInst) => void; onClose: () => void }) {
+export function CardList({
+  title,
+  cards,
+  note,
+  onCard,
+  onClose,
+}: {
+  title: string;
+  cards: CardInst[];
+  note?: string;
+  onCard: (c: CardInst) => void;
+  onClose: () => void;
+}) {
   return (
     <Modal title={`${title} (${cards.length})`} onClose={onClose}>
       {note && <p className="muted small">{note}</p>}
@@ -170,7 +213,21 @@ export function CardList({ title, cards, note, onCard, onClose }: { title: strin
   );
 }
 
-export function Menu({ run, speedLabel, onSpeed, onDebug, onNewRun, onClose }: { run: RunState; speedLabel: string; onSpeed: () => void; onDebug: () => void; onNewRun: () => void; onClose: () => void }) {
+export function Menu({
+  run,
+  speedLabel,
+  onSpeed,
+  onDebug,
+  onNewRun,
+  onClose,
+}: {
+  run: RunState;
+  speedLabel: string;
+  onSpeed: () => void;
+  onDebug: () => void;
+  onNewRun: () => void;
+  onClose: () => void;
+}) {
   const [confirm, setConfirm] = useState(false);
   return (
     <Modal title="Menu" onClose={onClose}>
@@ -210,7 +267,10 @@ export function FightOver({ fight, onContinue, onRetry }: { fight: FightState; o
             </li>
             <li>
               Boss speed bonus <b>+{r.speed}g</b>
-              <span className="muted small"> {r.bossRounds === 0 ? "killed on arrival" : `boss lived ${r.bossRounds} round${r.bossRounds === 1 ? "" : "s"}`}</span>
+              <span className="muted small">
+                {" "}
+                {r.bossRounds === 0 ? "killed on arrival" : `boss lived ${r.bossRounds} round${r.bossRounds === 1 ? "" : "s"}`}
+              </span>
             </li>
             {r.goblin > 0 && (
               <li>

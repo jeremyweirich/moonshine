@@ -7,6 +7,7 @@ export const HEROES: CardDef[] = [
     name: "Ox",
     category: "hero",
     rarity: "starter",
+    element: "earth",
     // The starter is always promoted, so only `up` matters for now.
     base: {
       cost: 1,
@@ -22,6 +23,7 @@ export const HEROES: CardDef[] = [
     name: "Knight",
     category: "hero",
     rarity: "common",
+    element: "metal",
     pool: "placeholder",
     base: {
       cost: 1,
@@ -37,6 +39,7 @@ export const HEROES: CardDef[] = [
     name: "Squire",
     category: "hero",
     rarity: "common",
+    element: "earth",
     pool: "placeholder",
     base: {
       cost: 1,
@@ -52,6 +55,7 @@ export const HEROES: CardDef[] = [
     name: "Priest",
     category: "hero",
     rarity: "uncommon",
+    element: "wood",
     pool: "placeholder",
     base: {
       cost: 1,

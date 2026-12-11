@@ -1,4 +1,6 @@
 import type { Unit } from "../game/types";
+import { StatIcon } from "./art/Icons";
+import { EnemySprite, HeroPortrait } from "./art/Portraits";
 
 export interface UnitFx {
   lunge?: boolean;
@@ -24,36 +26,51 @@ interface Props {
   onTap?: () => void;
 }
 
+// Heroes stand in a parchment frame with their portrait and name; enemies are free sprites floating in the sky.
 export function UnitView({ unit, fx = {}, order, incoming, dies, glow, hover, dropKey, onTap }: Props) {
   const kind = unit.boss ? "boss" : unit.goblin ? "goblin" : unit.side;
+  const hero = unit.side === "hero";
+  const fxClass = ["hit", "buff", "shield", "dawn"].filter((k) => fx[k as keyof UnitFx]).map((k) => `fx-${k}`);
   return (
-    <div
-      className={`unit-slot ${fx.dying ? "dying" : ""} ${fx.leaving ? "leaving" : ""}`}
-      data-uid={unit.uid}
-      data-drop={dropKey}
-    >
+    <div className={`unit-slot slot-${kind} ${fx.dying ? "dying" : ""} ${fx.leaving ? "leaving" : ""}`} data-uid={unit.uid} data-drop={dropKey}>
       {order !== undefined && <div className="order">{order}</div>}
       <div className={`unit-body ${fx.lunge ? `lunge-${unit.side}` : ""}`}>
         <button
-          className={`unit kind-${kind} ${fx.hit ? "fx-hit" : ""} ${fx.buff ? "fx-buff" : ""} ${fx.shield ? "fx-shield" : ""} ${fx.dawn ? "fx-dawn" : ""} ${glow ? "glow" : ""} ${hover ? "hover" : ""}`}
+          className={`unit side-${unit.side} kind-${kind} ${fxClass.join(" ")} ${glow ? "glow" : ""} ${hover ? "hover" : ""}`}
           onClick={onTap}
+          aria-label={unit.name}
         >
-          {unit.shield > 0 && <span className="badge shield">{unit.shield}</span>}
+          <span className="unit-art">{hero ? <HeroPortrait id={unit.id} /> : <EnemySprite id={unit.id} seed={unit.uid} />}</span>
+          {hero && <span className="unit-name">{unit.name}</span>}
+          {unit.boss && <span className="unit-crown" aria-hidden="true" />}
+          {unit.shield > 0 && (
+            <span className="badge shield">
+              <StatIcon kind="shield" />
+              <b>{unit.shield}</b>
+            </span>
+          )}
           {unit.equipment.length > 0 && (
             <span className="slots" title="Equipment">
               {unit.equipment.slice(0, 4).map((c) => (
-                <i key={c.uid} className="full" />
+                <i key={c.uid} />
               ))}
               {unit.equipment.length > 4 && <b>+{unit.equipment.length - 4}</b>}
             </span>
           )}
-          <span className="unit-name">{unit.name}</span>
           <span className="unit-stats">
-            <span className="atk">
-              {unit.attack}
-              {unit.attacks > 1 && <small>×{unit.attacks}</small>}
+            {unit.attack > 0 || !unit.goblin ? (
+              <span className="atk">
+                <StatIcon kind="attack" />
+                {unit.attack}
+                {unit.attacks > 1 && <small>×{unit.attacks}</small>}
+              </span>
+            ) : (
+              <span />
+            )}
+            <span className={`hp ${unit.hp < unit.maxHp ? "hurt" : ""}`}>
+              <StatIcon kind="heart" />
+              {unit.hp}
             </span>
-            <span className={`hp ${unit.hp < unit.maxHp ? "hurt" : ""}`}>{unit.hp}</span>
           </span>
         </button>
       </div>

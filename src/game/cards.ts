@@ -1,10 +1,14 @@
 import { cardDef } from "../data/cards";
-import type { Ability, CardDef, CardInst, CardLevel, Effect, HeroStats } from "./types";
+import { MECHANIC_ELEMENT, type Mechanic } from "../data/mechanics";
+import type { Ability, CardDef, CardInst, CardLevel, Effect, Element, HeroStats } from "./types";
 
 export function level(card: CardInst): CardLevel {
   const def = cardDef(card.id);
   return card.up && def.up ? def.up : def.base;
 }
+
+/** The card's element: its own, else its elemental pool's, else none (colorless). */
+export const cardElement = (def: CardDef): Element | undefined => def.element ?? MECHANIC_ELEMENT[def.pool as Mechanic];
 
 export const canUpgrade = (card: CardInst) => !card.up && !!cardDef(card.id).up;
 export const isHero = (card: CardInst) => cardDef(card.id).category === "hero";

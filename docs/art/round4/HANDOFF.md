@@ -62,3 +62,8 @@ keeping the visuals.
 > typed React `BeastMask` component (data in `src/data/beasts.ts`), then build
 > `TitleScreen` and `ClassSelect` to match `Title4` and `Select4` at 390×844 portrait.
 > Keep the SVG filters, the path smoothing and the animations.
+
+## Resources
+
+- Midjourney asset plan and prompts: `../MIDJOURNEY.md`
+- [Beginner's Guide to Using AI for Game Assets](https://gamineai.com/blog/beginners-guide-ai-game-assets) (Gamine AI): prompt structure and workflow used in `../MIDJOURNEY.md`

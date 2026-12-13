@@ -1,6 +1,6 @@
 import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import { cardDef } from "../data/cards";
-import { cardElement, cardName, costText, level, levelText } from "../game/cards";
+import { cardCost, cardElement, cardName, costText, level, levelText } from "../game/cards";
 import type { CardInst, CardLevel, Category } from "../game/types";
 import { CategoryIcon, ELEMENT_COLOR, ElementBadge, StatIcon } from "./art/Icons";
 import { HeroPortrait } from "./art/Portraits";
@@ -34,12 +34,13 @@ function withNumbers(text: string): ReactNode[] {
 }
 
 /** Long names get a smaller size, and the longest may wrap to two lines in the name band. */
-const nameSize = (name: string) => (name.length <= 9 ? "" : name.length <= 12 ? "name-m" : "name-l");
+const nameSize = (name: string) => (name.length <= 8 ? "" : name.length <= 10 ? "name-m" : "name-l");
 
 /** Player-facing category names: the design docs' "actions" are standard cards in the code. */
-export const CATEGORY_LABEL: Record<Category, string> = { standard: "Action", hero: "Hero", equipment: "Equipment" };
+export const CATEGORY_LABEL: Record<Category, string> = { standard: "Action", hero: "Hero", equipment: "Equipment", nightmare: "Nightmare" };
 
-// Each category has its own frame (CSS: .cat-hero arched indigo, .cat-standard ink, .cat-equipment riveted bronze),
+// Each category has its own frame (CSS: .cat-hero arched indigo, .cat-standard ink, .cat-equipment riveted bronze,
+// .cat-nightmare torn violet),
 // and the element tints the parchment and shows as a badge in the footer.
 export function CardView({ card, lv, upgraded, dim, className = "", style, onClick, ...pointer }: Props) {
   const def = cardDef(card.id);
@@ -48,6 +49,7 @@ export function CardView({ card, lv, upgraded, dim, className = "", style, onCli
   const name = lv ? (up && def.rarity !== "starter" ? `${def.name}+` : def.name) : cardName(card);
   const hero = l.hero;
   const el = cardElement(def);
+  const text = levelText(def, l);
   const vars = { ...style, "--el": el ? ELEMENT_COLOR[el] : "transparent" } as CSSProperties;
   return (
     <div
@@ -57,7 +59,7 @@ export function CardView({ card, lv, upgraded, dim, className = "", style, onCli
       onContextMenu={(e) => e.preventDefault()}
       {...pointer}
     >
-      <div className="card-cost">{costText(l)}</div>
+      <div className={`card-cost ${!lv && card.discount ? "cheaper" : ""}`}>{costText(l, lv ? l.cost : cardCost(card))}</div>
       {def.rarity !== "starter" && <div className="card-gem" title={def.rarity} />}
       <div className={`card-name ${nameSize(name)}`}>{name}</div>
       {hero && (
@@ -75,7 +77,7 @@ export function CardView({ card, lv, upgraded, dim, className = "", style, onCli
           </span>
         </div>
       )}
-      <div className="card-text">{withNumbers(levelText(def, l))}</div>
+      <div className={`card-text ${text.length > (hero ? 44 : 78) ? "text-long" : ""}`}>{withNumbers(text)}</div>
       <div className="card-foot">
         <CategoryIcon category={def.category} />
         <span className="card-cat">{CATEGORY_LABEL[def.category]}</span>

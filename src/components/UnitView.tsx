@@ -49,6 +49,28 @@ export function UnitView({ unit, fx = {}, order, incoming, dies, glow, hover, dr
               <b>{unit.shield}</b>
             </span>
           )}
+          {(unit.ward > 0 || unit.chill > 0 || unit.poison > 0) && (
+            <span className="statuses">
+              {unit.ward > 0 && (
+                <span className="status ward" title={`Ward ${unit.ward}`}>
+                  <StatIcon kind="ward" />
+                  <b>{unit.ward}</b>
+                </span>
+              )}
+              {unit.chill > 0 && (
+                <span className={`status chill ${unit.chill >= unit.attack ? "frozen" : ""}`} title={`Chill ${unit.chill}`}>
+                  <StatIcon kind="chill" />
+                  <b>{unit.chill}</b>
+                </span>
+              )}
+              {unit.poison > 0 && (
+                <span className="status poison" title={`Poison ${unit.poison}`}>
+                  <StatIcon kind="poison" />
+                  <b>{unit.poison}</b>
+                </span>
+              )}
+            </span>
+          )}
           {unit.equipment.length > 0 && (
             <span className="slots" title="Equipment">
               {unit.equipment.slice(0, 4).map((c) => (
@@ -61,7 +83,7 @@ export function UnitView({ unit, fx = {}, order, incoming, dies, glow, hover, dr
             {unit.attack > 0 || !unit.goblin ? (
               <span className="atk">
                 <StatIcon kind="attack" />
-                {unit.attack}
+                {unit.chill > 0 ? Math.max(0, unit.attack - unit.chill) : unit.attack}
                 {unit.attacks > 1 && <small>×{unit.attacks}</small>}
               </span>
             ) : (

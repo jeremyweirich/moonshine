@@ -1,18 +1,25 @@
 import { useState } from "react";
 import { cardDef } from "../data/cards";
 import { enemyDef } from "../data/enemies";
-import { EVENTS } from "../data/events";
+import { eventInfo } from "../data/events";
 import { fightDef } from "../data/fights";
 import { FINAL_FLOOR, islandOf, ISLANDS, LAST_FLOOR } from "../data/islands";
 import { cardName } from "../game/cards";
-import { canSmith, ownedUnique, promotes, smithPrice, tavernPrice } from "../game/events";
+import { canSmith, ownedUnique, promotes, smithPrice, troughPrice } from "../game/events";
 import { floorCleared } from "../game/run";
-import type { CardInst, RunState } from "../game/types";
+import type { CardInst, EventKind, RunState } from "../game/types";
+import { BeastMask } from "./BeastMask";
 import { eventArtFor } from "./art/eventArt";
 import { EnemySprite } from "./art/Portraits";
 import { Sprite } from "./art/Sprite";
 import { CardView } from "./CardView";
 import { Modal } from "./Modal";
+
+/** An event's emblem: a spirit merchant shows its mask, anything else its painting. */
+function EventEmblem({ kind, spirit }: { kind: EventKind; spirit: string }) {
+  const info = eventInfo(kind, spirit);
+  return info.spirit ? <BeastMask kind={info.spirit} /> : <Sprite art={eventArtFor(kind)} still />;
+}
 
 export function FloorScreen({ run, onOpen, onNext }: { run: RunState; onOpen: (i: number) => void; onNext: () => void }) {
   const island = islandOf(Math.min(run.floor, LAST_FLOOR));
@@ -41,12 +48,12 @@ export function FloorScreen({ run, onOpen, onNext }: { run: RunState; onOpen: (i
               </button>
             );
           }
-          const ev = EVENTS[node.kind];
+          const ev = eventInfo(node.kind, run.spirit);
           return (
             <button key={i} className={`tile event ev-${node.kind} ${node.done ? "visited" : ""}`} onClick={() => onOpen(i)}>
-              <span className="tile-kind">Event</span>
+              <span className="tile-kind">{ev.spirit ? "Merchant" : "Event"}</span>
               <span className="tile-art">
-                <Sprite art={eventArtFor(node.kind)} still />
+                <EventEmblem kind={node.kind} spirit={run.spirit} />
               </span>
               <span className="tile-name">{ev.name}</span>
               <span className="tile-line">{ev.line}</span>
@@ -80,11 +87,13 @@ interface EventProps {
 
 export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }: EventProps) {
   const ev = run.event!;
-  const info = EVENTS[ev.kind];
+  const info = eventInfo(ev.kind, run.spirit);
   const [chosen, setChosen] = useState<CardInst | null>(null);
   const smith = ev.kind === "blacksmith";
-  const deckService = ev.kind === "blacksmith" || ev.kind === "tavern";
-  const cost = ev.kind === "blacksmith" ? smithPrice(run) : ev.kind === "tavern" ? tavernPrice(run) : 0;
+  const deckService = ev.kind === "blacksmith" || ev.kind === "trough";
+  const cost = ev.kind === "blacksmith" ? smithPrice(run) : ev.kind === "trough" ? troughPrice(run) : 0;
+  // Pig eats the cards you give it; the plain stall just takes them away.
+  const verb = smith ? "Upgrade" : info.spirit === "pig" ? "Feed" : "Remove";
   const costLabel = cost ? `${cost}g` : "Free";
   return (
     <div className="backdrop">
@@ -92,7 +101,7 @@ export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }
         <div className="panel-head">
           <div className="title">
             <span className="event-art">
-              <Sprite art={eventArtFor(ev.kind)} still />
+              <EventEmblem kind={ev.kind} spirit={run.spirit} />
             </span>
             <h2>{info.name}</h2>
           </div>
@@ -102,7 +111,7 @@ export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }
         </div>
         <p className="muted">{info.line}</p>
         {deckService ? (
-          <DeckService cards={smith ? run.deck.filter(canSmith) : run.deck} verb={smith ? "upgrade" : "remove"} costLabel={costLabel} onPick={setChosen} />
+          <DeckService cards={smith ? run.deck.filter(canSmith) : run.deck} verb={verb.toLowerCase()} costLabel={costLabel} onPick={setChosen} />
         ) : ev.offers.length === 0 ? (
           <p className="muted">{ev.kind === "recruit" ? "Every hero you could recruit is already promoted." : "Nothing on offer."}</p>
         ) : (
@@ -133,7 +142,7 @@ export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }
         )}
       </div>
       {chosen && (
-        <Modal title={`${smith ? "Upgrade" : "Remove"} ${cardName(chosen)}?`} onClose={() => setChosen(null)}>
+        <Modal title={`${verb} ${cardName(chosen)}?`} onClose={() => setChosen(null)}>
           {smith ? (
             <div className="detail-cards">
               <div>
@@ -163,7 +172,7 @@ export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }
                 setChosen(null);
               }}
             >
-              {smith ? "Upgrade" : "Remove"} · {costLabel}
+              {verb} · {costLabel}
             </button>
           </div>
         </Modal>

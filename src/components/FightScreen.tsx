@@ -63,6 +63,9 @@ function fxFor(step: Step | null): Map<number, UnitFx> {
   if (ev.t === "shield") ev.uids.forEach((u) => add(u, { shield: true }));
   if (ev.t === "dawn") add(ev.uid, { dawn: true });
   if (ev.t === "gain") add(ev.uid, { buff: true });
+  if (ev.t === "heal") add(ev.uid, { buff: true });
+  if (ev.t === "status") add(ev.uid, ev.kind === "ward" ? { shield: true } : { hit: true });
+  if (ev.t === "move") add(ev.uid, { buff: true });
   if (ev.t === "death") add(ev.uid, { dying: true });
   if (ev.t === "leave") ev.uids.forEach((u) => add(u, { leaving: true }));
   return fx;
@@ -117,12 +120,19 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
     const out: Float[] = [];
     const push = (p: { x: number; y: number } | null, text: string, kind: string) => p && out.push({ id: floatId++, ...p, text, kind });
     if (ev.t === "hit") {
-      if (ev.amount > 0) push(unitAt(ev.uid), `−${ev.amount}`, "dmg");
+      if (ev.warded) push(unitAt(ev.uid), "Ward!", "block");
+      else if (ev.amount > 0) push(unitAt(ev.uid), `−${ev.amount}`, "dmg");
       else if (ev.blocked > 0) push(unitAt(ev.uid), `🛡${ev.blocked}`, "block");
     } else if (ev.t === "buff") {
       for (const uid of ev.uids) push(unitAt(uid), `${sign(ev.atk)}/${sign(ev.hp)}`, "buff");
     } else if (ev.t === "shield") {
       for (const uid of ev.uids) push(unitAt(uid), `+${ev.n}🛡`, "shield");
+    } else if (ev.t === "heal") {
+      push(unitAt(ev.uid), ev.grow ? `+${ev.amount} · +${ev.grow} max` : `+${ev.amount}`, "buff");
+    } else if (ev.t === "status") {
+      push(unitAt(ev.uid), `+${ev.n} ${ev.kind === "ward" ? "Ward" : ev.kind === "chill" ? "Chill" : "Poison"}`, ev.kind);
+    } else if (ev.t === "echo") {
+      push(center(), "The next card is copied", "banner small");
     } else if (ev.t === "dawn") {
       push(unitAt(ev.uid), "☀", "dawn");
     } else if (ev.t === "gain") {
@@ -278,9 +288,10 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
         )}
       </div>
 
-      {(v.duskDawn || v.watchers.length > 0) && (
+      {(v.duskDawn || v.watchers.length > 0 || v.echo > 0) && (
         <div className="fight-status">
           {v.duskDawn && <span className="status-chip sun">☀ Dawn at Dusk</span>}
+          {v.echo > 0 && <span className="status-chip">Next card copied{v.echo > 1 ? ` ×${v.echo}` : ""}</span>}
           {v.watchers.map((w) => (
             <span key={w.id} className="status-chip">
               {w.name} · {w.left} Dawn{w.left === 1 ? "" : "s"}
@@ -325,7 +336,7 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
           <span className="spacer" />
           <span className="actions-left" title="Actions left">
             {v.actions <= 5 ? (
-              Array.from({ length: Math.max(v.actions, TUNING.actionsPerTurn) }, (_, i) => <i key={i} className={i < v.actions ? "on" : ""} />)
+              Array.from({ length: Math.max(v.actions, fight.actionsPerTurn) }, (_, i) => <i key={i} className={i < v.actions ? "on" : ""} />)
             ) : (
               <b>{v.actions}</b>
             )}

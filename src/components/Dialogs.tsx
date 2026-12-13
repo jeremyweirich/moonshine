@@ -56,6 +56,13 @@ export function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void 
               </>
             )}
           </p>
+          {unit.ward > 0 && <p>Ward {unit.ward}: negates the next {unit.ward === 1 ? "hit" : `${unit.ward} hits`} completely.</p>}
+          {unit.chill > 0 && (
+            <p>
+              Chill {unit.chill}: deals {unit.chill} less{unit.chill >= unit.attack ? " (Frozen: deals nothing)" : ""}. Halves at the end of the round.
+            </p>
+          )}
+          {unit.poison > 0 && <p>Poison {unit.poison}: loses {unit.poison} HP after the enemy phase, then Poison drops by 1.</p>}
           {unit.boss && <p>Boss. Kill it to win the fight.</p>}
           {unit.goblin && <p>Treasure goblin. Drops gold as it takes damage, more if killed. Leaves at the end of the round. Doesn't attack.</p>}
           {unit.abilities.map((a, i) => (
@@ -254,7 +261,18 @@ export function Menu({
   );
 }
 
-export function FightOver({ fight, onContinue, onRetry }: { fight: FightState; onContinue: () => void; onRetry: () => void }) {
+export function FightOver({
+  fight,
+  reward,
+  onContinue,
+  onRetry,
+}: {
+  fight: FightState;
+  /** The island reward this win gives, if it's an island boss. */
+  reward?: { actions: number; draw: number };
+  onContinue: () => void;
+  onRetry: () => void;
+}) {
   if (fight.status === "won") {
     const r = fight.rewards!;
     return (
@@ -281,6 +299,13 @@ export function FightOver({ fight, onContinue, onRetry }: { fight: FightState; o
               Total <b>+{fight.gold}g</b>
             </li>
           </ul>
+          {reward && (
+            <p className="island-reward">
+              <b>Island reward</b>
+              {reward.actions > 0 && <span>+{reward.actions} action per turn for the rest of the run</span>}
+              {reward.draw > 0 && <span>+{reward.draw} card drawn per turn for the rest of the run</span>}
+            </p>
+          )}
           <div className="actions">
             <button className="primary" onClick={onContinue}>
               Continue

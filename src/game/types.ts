@@ -1,7 +1,8 @@
 // Shared types for the rules. Data files (src/data) fill these in; nothing here holds numbers.
 
 export type Rarity = "starter" | "common" | "uncommon" | "rare";
-export type Category = "standard" | "hero" | "equipment";
+/** Nightmares are negative cards that clog the deck (Hesitation). */
+export type Category = "standard" | "hero" | "equipment" | "nightmare";
 /** The five Wu Xing elements. A card with none is colorless. */
 export type Element = "wood" | "fire" | "earth" | "metal" | "water";
 /** What a card is dropped on. Hero cards ignore this: they go into a gap in the hero row. */
@@ -10,9 +11,21 @@ export type TargetKind = "none" | "enemy" | "ally" | "any";
 export type Effect =
   | { k: "damage"; n: number }
   | { k: "shield"; n: number }
-  | { k: "buff"; atk: number; hp: number }
+  /** `times` times over (default 1); `x`: X times, plus `times`. */
+  | { k: "buff"; atk: number; hp: number; times?: number; x?: boolean }
+  /** Restores HP up to max HP. Overgrowth: half the healing past max HP (rounded down) raises max HP. */
+  | { k: "heal"; n: number; overgrowth?: boolean }
+  /** Ward stacks: each negates one whole hit. `leftmost`: goes to your leftmost hero instead of the target. */
+  | { k: "ward"; n: number; leftmost?: boolean }
+  | { k: "chill"; n: number }
+  | { k: "poison"; n: number }
+  /** Moves the target enemy n places to the left (toward the front). */
+  | { k: "push"; n: number }
+  /** The next card you play is copied: its effects resolve again on the same target. */
+  | { k: "echo" }
   | { k: "attackNow" }
-  | { k: "draw"; n: number }
+  /** `discount`: the drawn cards cost that much less until played. */
+  | { k: "draw"; n: number; discount?: number }
   | { k: "gainAction"; n: number }
   | { k: "equip"; atk: number; hp: number }
   /** The target gains an ability for the rest of the fight (equipment: while it's attached). */
@@ -42,11 +55,15 @@ export type AbilityEffect =
   | { k: "attack"; fresh?: boolean }
   | { k: "triggerDawn" }
   /** Passive: your Dawn effects trigger one more time. */
-  | { k: "dawnEcho" };
+  | { k: "dawnEcho" }
+  /** Passive: half of each hit on the scoped ally (rounded down) goes to this unit instead. */
+  | { k: "shareDamage" };
 export interface Ability {
   trigger: Trigger;
   scope: Scope;
   effect: AbilityEffect;
+  /** A Yoke ability (it names a neighbor); its text starts "Yoke:". */
+  yoke?: boolean;
 }
 
 export interface HeroStats {
@@ -77,10 +94,12 @@ export interface CardDef {
   name: string;
   category: Category;
   rarity: Rarity;
-  /** The card pool it belongs to: a mechanic (see data/mechanics.ts), a signature (`signaturePool`), "placeholder", or none for starter cards. */
+  /** The card pool it belongs to: a mechanic (see data/mechanics.ts), a signature (`signaturePool`), "nightmare", or none for starter cards. */
   pool?: string;
   /** You can only have one copy in your deck. */
   unique?: boolean;
+  /** Starter cards: the spirit (a BeastKind) the card belongs to. */
+  spirit?: string;
   /** Unset: the pool's element if it is an elemental mechanic (MECHANIC_ELEMENT), otherwise colorless. */
   element?: Element;
   base: CardLevel;
@@ -95,6 +114,8 @@ export interface CardInst {
   up: boolean;
   /** Equipment only: the uid of the hero card wearing it (set out of combat). Worn gear isn't drawn. */
   on?: number;
+  /** In a fight: costs this much less until played. */
+  discount?: number;
 }
 
 export interface EnemyDef {
@@ -134,6 +155,12 @@ export interface Unit {
   hp: number;
   maxHp: number;
   shield: number;
+  /** Each stack negates one whole hit. Lasts until it breaks. */
+  ward: number;
+  /** Attacks deal this much less. Halves at cleanup. */
+  chill: number;
+  /** Loses this much HP at the end of the enemy phase, then it drops by 1. */
+  poison: number;
   attacks: number;
   // Heroes
   card?: CardInst;
@@ -179,6 +206,9 @@ export interface FightState {
   discard: CardInst[];
   exhaust: CardInst[];
   actions: number;
+  /** Actions and draws each turn (more after the island bosses). */
+  actionsPerTurn: number;
+  drawPerTurn: number;
   heroes: Unit[];
   enemies: Unit[];
   playerHp: number;
@@ -201,6 +231,8 @@ export interface FightState {
   watchers: Watcher[];
   /** Unique cards that have taken effect this fight; another copy played does nothing. */
   uniquePlayed: string[];
+  /** Copies waiting for the next card played (Monkey See, Monkey Do). */
+  echo: number;
 }
 
 export interface Watcher {
@@ -225,7 +257,15 @@ export type FightEvent =
   | { t: "phase"; phase: Phase; round: number }
   | { t: "play"; card: CardInst }
   | { t: "attack"; from: number; to: number | "player" }
-  | { t: "hit"; uid: number; amount: number; blocked: number }
+  /** `warded`: a Ward stack negated the whole hit. */
+  | { t: "hit"; uid: number; amount: number; blocked: number; warded?: boolean }
+  /** `grow`: max HP gained from Overgrowth. */
+  | { t: "heal"; uid: number; amount: number; grow: number }
+  /** A unit gains Ward, Chill or Poison. */
+  | { t: "status"; uid: number; kind: "ward" | "chill" | "poison"; n: number }
+  | { t: "move"; uid: number }
+  /** The next card played will be copied. */
+  | { t: "echo" }
   | { t: "playerHit"; amount: number }
   | { t: "death"; uid: number }
   | { t: "buff"; uids: number[]; atk: number; hp: number }
@@ -255,6 +295,7 @@ export interface FightView {
   status: FightStatus;
   watchers: Watcher[];
   duskDawn: boolean;
+  echo: number;
 }
 
 export interface Step {
@@ -263,7 +304,8 @@ export interface Step {
   view: FightView;
 }
 
-export type EventKind = "recruit" | "cardShop" | "equipShop" | "blacksmith" | "tavern" | "chest";
+/** trough: Pig's Trough, the removal merchant. */
+export type EventKind = "recruit" | "cardShop" | "equipShop" | "blacksmith" | "trough" | "chest";
 
 export interface FloorNode {
   kind: "fight" | EventKind;
@@ -283,11 +325,11 @@ export interface Offer {
 export interface EventState {
   node: number;
   kind: EventKind;
-  /** Shops, recruit and chest. Blacksmith and tavern work on the deck instead. */
+  /** Shops, recruit and chest. Blacksmith and trough work on the deck instead. */
   offers: Offer[];
   /** Recruit and chest: one pick only. */
   taken: boolean;
-  /** Blacksmith and tavern: the first use of a visit is free. */
+  /** Blacksmith and trough: the first use of a visit is free. */
   freeUsed: boolean;
 }
 
@@ -308,7 +350,10 @@ export interface RunState {
   floor: number;
   nodes: FloorNode[];
   smithPaid: number;
-  tavernPaid: number;
+  troughPaid: number;
+  /** Island rewards: extra actions and draws per turn for the rest of the run. */
+  bonusActions: number;
+  bonusDraw: number;
   losses: number;
   screen: Screen;
   event?: EventState;

@@ -3,6 +3,8 @@
 export const TUNING = {
   actionsPerTurn: 3,
   drawPerTurn: 4,
+  /** Beating the boss of this floor gives these extras per turn for the rest of the run. */
+  bossRewards: { 4: { actions: 1, draw: 0 }, 8: { actions: 0, draw: 1 } } as Record<number, { actions: number; draw: number }>,
   maxHeroes: 4,
   playerHp: 20,
   /** Hidden safety net: the fight is lost after this many rounds. */
@@ -45,8 +47,8 @@ export const TUNING = {
   /** Paid upgrades cost step × (paid so far + 1): 20, 40, 60… */
   smithStep: 20,
   /** Paid removals cost base + step × paid so far: 70, 100, 130… */
-  tavernBase: 70,
-  tavernStep: 30,
+  troughBase: 70,
+  troughStep: 30,
 
   /** Battle step durations in ms at 1x. */
   anim: {
@@ -58,6 +60,10 @@ export const TUNING = {
     death: 260,
     buff: 220,
     shield: 220,
+    heal: 220,
+    status: 220,
+    move: 220,
+    echo: 160,
     dawn: 110,
     gain: 260,
     arrive: 340,

@@ -1,7 +1,7 @@
 import type { BeastKind } from "../data/beasts";
 import { ALL_CARDS, cardDef } from "../data/cards";
 import { OFFERS_PER_EVENT } from "../data/events";
-import { BUILT_POOLS, SPIRIT_MECHANICS } from "../data/mechanics";
+import { BUILT_POOLS, signaturePool, SPIRIT_MECHANICS } from "../data/mechanics";
 import { TUNING } from "../data/tuning";
 import { canUpgrade, isHero } from "./cards";
 import { Rng } from "./rng";
@@ -32,12 +32,13 @@ export function pickCards(pool: CardDef[], n: number, island: number, rng: Rng):
 }
 
 /**
- * The cards a spirit can be offered: the pools of its mechanics that are built so far, plus the placeholder
- * cards that stand in for the rest. Unique cards you already own aren't offered again.
+ * The cards a spirit can be offered: the pools of its mechanics that are built so far, and its signature cards.
+ * Unique cards you already own aren't offered again.
  */
 export function offerPool(run: RunState, category: CardDef["category"]): CardDef[] {
-  const mechanics = SPIRIT_MECHANICS[run.spirit as BeastKind] ?? [];
-  const pools = new Set<string>(["placeholder", ...mechanics.filter((m) => BUILT_POOLS.includes(m))]);
+  const spirit = run.spirit as BeastKind;
+  const mechanics = SPIRIT_MECHANICS[spirit] ?? [];
+  const pools = new Set<string>([...mechanics.filter((m) => BUILT_POOLS.includes(m)), ...(SPIRIT_MECHANICS[spirit] ? [signaturePool(spirit)] : [])]);
   return ALL_CARDS.filter((c) => c.category === category && c.pool && pools.has(c.pool) && !(c.unique && run.deck.some((d) => d.id === c.id)));
 }
 
@@ -59,7 +60,7 @@ export function openEvent(run: RunState, node: number, kind: EventKind, island: 
 }
 
 export const smithPrice = (run: RunState) => (run.event?.freeUsed ? TUNING.smithStep * (run.smithPaid + 1) : 0);
-export const tavernPrice = (run: RunState) => (run.event?.freeUsed ? TUNING.tavernBase + TUNING.tavernStep * run.tavernPaid : 0);
+export const troughPrice = (run: RunState) => (run.event?.freeUsed ? TUNING.troughBase + TUNING.troughStep * run.troughPaid : 0);
 
 /** Buy (shops) or take (recruit, chest) an offer. Returns false if not allowed. */
 export function takeOffer(run: RunState, i: number): boolean {
@@ -109,10 +110,10 @@ export function upgradeCard(run: RunState, uid: number): boolean {
 
 export function removeCard(run: RunState, uid: number): boolean {
   const i = run.deck.findIndex((c) => c.uid === uid);
-  const cost = tavernPrice(run);
+  const cost = troughPrice(run);
   if (i < 0 || cost > run.gold) return false;
   run.gold -= cost;
-  if (run.event!.freeUsed) run.tavernPaid++;
+  if (run.event!.freeUsed) run.troughPaid++;
   run.event!.freeUsed = true;
   const [removed] = run.deck.splice(i, 1);
   for (const c of run.deck) if (c.on === removed.uid) c.on = undefined;

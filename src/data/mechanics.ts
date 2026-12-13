@@ -55,10 +55,10 @@ export const SPIRIT_MECHANICS: Record<BeastKind, [Mechanic, Mechanic, Mechanic, 
   snake: ["poison", "burn", "chill", "hex"],
   horse: ["flurry", "tempo", "draw", "exhaust"],
   goat: ["rally", "fleeting", "tricks", "bloodprice"],
-  monkey: ["tricks", "tempo", "potions", "plunder"],
+  monkey: ["tricks", "tempo", "potions", "hoard"],
   rooster: ["blast", "sharpen", "dawn", "alarm"],
   dog: ["rally", "guard", "sharpen", "alarm"],
-  pig: ["thick", "guard", "bulwark", "hoard"],
+  pig: ["thick", "guard", "bulwark", "plunder"],
 };
 
 /** Each spirit's signature mechanic (its own 20 cards). */
@@ -85,17 +85,16 @@ export const POOL_SHAPE = {
 } as const;
 
 /**
- * The shape of each spirit's 16 signature cards (4 heroes, 5 equipment, 7 standard; 5 common, 6 uncommon, 5 rare).
- * The category × rarity split is an assumption; the card library uses it to show the signature slots still to design.
+ * The shape of each spirit's 20 signature cards. A signature starts from the package split and may change it freely;
+ * the card library uses this to show the signature slots still to design.
  */
-export const SIGNATURE_SHAPE = {
-  hero: [1, 1, 2],
-  equipment: [2, 2, 1],
-  standard: [2, 3, 2],
-} as const;
+export const SIGNATURE_SHAPE = POOL_SHAPE;
 
-/** A spirit's base cards: the promoted starting hero plus about 3 starter cards. */
-export const BASE_SHAPE = { hero: 1, equipment: 0, standard: 3 } as const;
+/**
+ * A spirit's base cards: its promoted starting hero and its starter action. Every spirit's deck holds all 12
+ * starter actions and 2 Hesitation; the library lists each starter action under its own spirit.
+ */
+export const BASE_SHAPE = { hero: 1, equipment: 0, standard: 1, nightmare: 0 } as const;
 
 /** The pool id of a spirit's signature cards (CardDef.pool), e.g. "yoke" for Ox. */
 export const signaturePool = (spirit: BeastKind) => SPIRIT_SIGNATURES[spirit].toLowerCase();

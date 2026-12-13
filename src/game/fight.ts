@@ -1,7 +1,7 @@
 import { cardDef } from "../data/cards";
 import { enemyDef } from "../data/enemies";
 import { TUNING } from "../data/tuning";
-import { abilityName, cardName, isEquipment, isHero, level } from "./cards";
+import { abilityName, cardCost, cardName, isEquipment, isHero, level } from "./cards";
 import { discardHand, drawCards, drawOpeningHand, shuffleDeck } from "./deck";
 import { Rng } from "./rng";
 import type { Ability, CardInst, Effect, FightDef, FightEvent, FightState, FightView, Phase, PlayTarget, Step, Unit } from "./types";
@@ -43,6 +43,7 @@ export function view(s: FightState): FightView {
     status: s.status,
     watchers: s.watchers.map((w) => ({ ...w })),
     duskDawn: s.duskDawn,
+    echo: s.echo,
   };
 }
 
@@ -52,7 +53,15 @@ export function goblinRound(bossRound: number): number {
   return Math.max(1, Math.round(bossRound * TUNING.goblin.arriveAt));
 }
 
-export function startFight(deck: CardInst[], def: FightDef, rngState: number, maxHp: number = TUNING.playerHp): Result {
+export interface FightOptions {
+  maxHp?: number;
+  /** Extra actions and draws per turn (island rewards). */
+  bonusActions?: number;
+  bonusDraw?: number;
+}
+
+export function startFight(deck: CardInst[], def: FightDef, rngState: number, opts: FightOptions = {}): Result {
+  const maxHp = opts.maxHp ?? TUNING.playerHp;
   const rng = new Rng(rngState);
   const bossRound = Math.max(...def.script.filter((a) => enemyDef(a.enemyId).boss).map((a) => a.round));
   const script = [...def.script];
@@ -73,6 +82,8 @@ export function startFight(deck: CardInst[], def: FightDef, rngState: number, ma
     discard: [],
     exhaust: [],
     actions: 0,
+    actionsPerTurn: TUNING.actionsPerTurn + (opts.bonusActions ?? 0),
+    drawPerTurn: TUNING.drawPerTurn + (opts.bonusDraw ?? 0),
     heroes: [],
     enemies: [],
     playerHp: maxHp,
@@ -87,6 +98,7 @@ export function startFight(deck: CardInst[], def: FightDef, rngState: number, ma
     duskDawn: false,
     watchers: [],
     uniquePlayed: [],
+    echo: 0,
   };
   s.rng = rng.state;
   const ctx = new Ctx(s);
@@ -105,6 +117,9 @@ function makeEnemy(s: FightState, id: string): Unit {
     hp: Math.max(1, Math.round(def.hp * s.hpScale)),
     maxHp: Math.max(1, Math.round(def.hp * s.hpScale)),
     shield: 0,
+    ward: 0,
+    chill: 0,
+    poison: 0,
     attacks: def.attacks ?? 1,
     slots: 0,
     equipment: [],
@@ -132,6 +147,9 @@ function makeHero(s: FightState, card: CardInst): Unit {
     hp: h.hp + bonus.hp,
     maxHp: h.hp + bonus.hp,
     shield: 0,
+    ward: 0,
+    chill: 0,
+    poison: 0,
     attacks: h.attacks ?? 1,
     card,
     slots: h.slots,
@@ -159,9 +177,9 @@ function beginRound(ctx: Ctx, opening = false) {
   for (const u of [...s.heroes, ...s.enemies]) u.attacked = false;
   for (const hero of [...s.heroes]) triggerDawn(ctx, hero);
   if (over(s)) return;
-  if (opening) drawOpeningHand(s, TUNING.drawPerTurn);
-  else drawCards(s, TUNING.drawPerTurn);
-  s.actions = TUNING.actionsPerTurn;
+  if (opening) drawOpeningHand(s, s.drawPerTurn);
+  else drawCards(s, s.drawPerTurn);
+  s.actions = s.actionsPerTurn;
   ctx.phase = "player";
   ctx.emit({ t: "draw", n: s.hand.length });
 }
@@ -175,8 +193,25 @@ function dusk(ctx: Ctx) {
   for (const hero of [...s.heroes]) triggerDawn(ctx, hero);
 }
 
-/** Steps 5–6: the hero phase, then the enemy phase. Stops as soon as the fight is decided. */
+/** Steps 5–6: the hero phase, then the enemy phase, then Poison. Stops as soon as the fight is decided. */
 function battle(ctx: Ctx) {
+  fightPhases(ctx);
+  if (!over(ctx.s)) poisonTick(ctx);
+}
+
+/** At the end of the enemy phase, each poisoned unit loses its Poison in HP (past Ward and Shield), then Poison drops by 1. */
+function poisonTick(ctx: Ctx) {
+  const s = ctx.s;
+  for (const u of [...s.enemies, ...s.heroes]) {
+    if (over(s)) return;
+    if (u.poison <= 0 || !(s.enemies.includes(u) || s.heroes.includes(u))) continue;
+    const n = u.poison;
+    u.poison--;
+    loseHp(ctx, u, n, 0);
+  }
+}
+
+function fightPhases(ctx: Ctx) {
   const s = ctx.s;
   if (s.heroes.length && s.enemies.length) {
     ctx.phase = "hero";
@@ -206,7 +241,11 @@ function cleanup(ctx: Ctx) {
     ctx.emit({ t: "leave", uids: goblins.map((g) => g.uid) });
     s.enemies = s.enemies.filter((e) => !e.goblin);
   }
-  for (const u of [...s.heroes, ...s.enemies]) u.shield = 0;
+  // Shield expires; Chill halves; Ward lasts until it breaks.
+  for (const u of [...s.heroes, ...s.enemies]) {
+    u.shield = 0;
+    u.chill = Math.floor(u.chill / 2);
+  }
   s.round++;
   if (s.round > TUNING.roundCap) return lose(ctx, "cap");
   beginRound(ctx);
@@ -238,33 +277,65 @@ function heroAttack(ctx: Ctx, hero: Unit) {
     if (over(s) || !s.heroes.includes(hero)) return;
     // The target may have died to a "when attacking" effect; the hit goes to whoever is in front now.
     const now = s.enemies.includes(target) ? target : s.enemies[0];
-    if (now) damageUnit(ctx, now, hero.attack);
+    if (now) damageUnit(ctx, now, power(hero));
   }
 }
+
+/** Attack after Chill. Chill at or above attack means Frozen: it deals nothing. */
+export const power = (u: Unit) => Math.max(0, u.attack - u.chill);
 
 function enemyAttack(ctx: Ctx, enemy: Unit) {
   const s = ctx.s;
   if (enemy.goblin || enemy.attack <= 0) return;
+  if (power(enemy) <= 0) {
+    ctx.emit({ t: "gain", uid: enemy.uid, text: "Frozen" });
+    return;
+  }
   for (let i = 0; i < enemy.attacks; i++) {
     if (over(s) || !s.enemies.includes(enemy)) return;
     const target = s.heroes[0];
+    const dmg = power(enemy);
     if (target) {
       ctx.emit({ t: "attack", from: enemy.uid, to: target.uid });
-      damageUnit(ctx, target, enemy.attack);
+      damageUnit(ctx, target, dmg);
     } else {
       ctx.emit({ t: "attack", from: enemy.uid, to: "player" });
-      s.playerHp = Math.max(0, s.playerHp - enemy.attack);
-      ctx.emit({ t: "playerHit", amount: enemy.attack });
+      s.playerHp = Math.max(0, s.playerHp - dmg);
+      ctx.emit({ t: "playerHit", amount: dmg });
       if (s.playerHp <= 0) lose(ctx, "hp");
     }
   }
 }
 
-function damageUnit(ctx: Ctx, u: Unit, amount: number) {
+/** The ally whose Yoke shares this hero's damage (Ox, standing to its right), if any. */
+function sharerOf(s: FightState, u: Unit): Unit | undefined {
+  if (u.side !== "hero") return undefined;
+  return s.heroes.find((h) => h !== u && h.abilities.some((a) => a.effect.k === "shareDamage" && abilityTargets(s, h, a).includes(u)));
+}
+
+/**
+ * A hit: Ward negates it whole (one stack), else a Yoke sharer takes half (rounded down) as its own hit,
+ * then Shield absorbs point for point, then HP. `shared`: this hit is already a shared half, so it isn't shared again.
+ */
+function damageUnit(ctx: Ctx, u: Unit, amount: number, shared = false) {
   const s = ctx.s;
+  if (u.ward > 0 && amount > 0) {
+    u.ward--;
+    ctx.emit({ t: "hit", uid: u.uid, amount: 0, blocked: 0, warded: true });
+    return;
+  }
+  const sharer = shared ? undefined : sharerOf(s, u);
+  const half = sharer ? Math.floor(amount / 2) : 0;
+  amount -= half;
   const blocked = Math.min(u.shield, amount);
   u.shield -= blocked;
-  const through = amount - blocked;
+  loseHp(ctx, u, amount - blocked, blocked);
+  if (sharer && half > 0 && !over(s) && s.heroes.includes(sharer)) damageUnit(ctx, sharer, half, true);
+}
+
+/** HP loss that got past Ward and Shield (or ignores them, like Poison). */
+function loseHp(ctx: Ctx, u: Unit, through: number, blocked: number) {
+  const s = ctx.s;
   const taken = Math.min(u.hp, through);
   u.hp -= taken;
   ctx.emit({ t: "hit", uid: u.uid, amount: through, blocked });
@@ -364,6 +435,7 @@ function applyAbility(ctx: Ctx, hero: Unit, ab: Ability) {
       for (const u of targets) triggerDawn(ctx, u);
       break;
     case "dawnEcho":
+    case "shareDamage":
       break;
   }
 }
@@ -430,11 +502,25 @@ function addShield(ctx: Ctx, units: Unit[], n: number) {
   ctx.emit({ t: "shield", uids: units.map((u) => u.uid), n });
 }
 
+/** Heals up to max HP. Overgrowth: half the excess (rounded down) raises max HP only, leaving room for the next heal. */
+function heal(ctx: Ctx, u: Unit, n: number, overgrowth: boolean) {
+  const amount = Math.min(n, u.maxHp - u.hp);
+  const grow = overgrowth ? Math.floor((n - amount) / 2) : 0;
+  u.hp += amount;
+  u.maxHp += grow;
+  ctx.emit({ t: "heal", uid: u.uid, amount, grow });
+}
+
+function addStatus(ctx: Ctx, u: Unit, kind: "ward" | "chill" | "poison", n: number) {
+  u[kind] += n;
+  ctx.emit({ t: "status", uid: u.uid, kind, n });
+}
+
 // ---------- playing cards ----------
 
 export function canAfford(s: FightState, card: CardInst): boolean {
   const lv = level(card);
-  return !lv.unplayable && (lv.x || lv.cost <= s.actions);
+  return !lv.unplayable && (lv.x || cardCost(card) <= s.actions);
 }
 
 /** Every place the card can be dropped right now. Empty if it can't be played. */
@@ -475,8 +561,12 @@ export function playCard(state: FightState, cardUid: number, target: PlayTarget)
   s.hand.splice(idx, 1);
   // An X card spends every action left.
   const x = lv.x ? s.actions : 0;
-  s.actions -= lv.x ? x : lv.cost;
+  s.actions -= lv.x ? x : cardCost(card);
+  card.discount = undefined;
   const onBoard = [...s.heroes];
+  // Copies waiting for this card (Monkey See, Monkey Do). Taken now, so a copier played next queues for the card after it.
+  const copies = s.echo;
+  s.echo = 0;
   ctx.emit({ t: "play", card });
 
   let unit: Unit | undefined;
@@ -493,6 +583,17 @@ export function playCard(state: FightState, cardUid: number, target: PlayTarget)
   for (const e of spent ? [] : (lv.effects ?? [])) {
     if (over(s)) break;
     applyEffect(ctx, e, unit, card, x);
+  }
+
+  // A copy resolves the same effects on the same target, at the same X. It fizzles if the target is gone;
+  // heroes and unique cards can't be copied (there's only ever one of each).
+  for (let i = 0; i < copies && !spent && !def.unique && !isHero(card); i++) {
+    const targeted = (lv.target ?? "none") !== "none" || isEquipment(card);
+    if (over(s) || (targeted && !(unit && (s.heroes.includes(unit) || s.enemies.includes(unit))))) break;
+    for (const e of lv.effects ?? []) {
+      if (over(s)) break;
+      applyEffect(ctx, e, unit, card, x);
+    }
   }
 
   // "Every N cards played" counts for heroes that were already on the board.
@@ -531,17 +632,48 @@ function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst
     case "shield":
       if (alive) addShield(ctx, [unit], e.n);
       break;
-    case "buff":
+    case "buff": {
+      const n = (e.times ?? 1) + (e.x ? x : 0);
+      if (alive && n > 0) buff(ctx, [unit], e.atk * n, e.hp * n);
+      break;
+    }
     case "equip":
       if (alive) buff(ctx, [unit], e.atk, e.hp);
+      break;
+    case "heal":
+      if (alive) heal(ctx, unit, e.n, !!e.overgrowth);
+      break;
+    case "ward": {
+      const to = e.leftmost ? s.heroes[0] : alive ? unit : undefined;
+      if (to) addStatus(ctx, to, "ward", e.n);
+      break;
+    }
+    case "chill":
+    case "poison":
+      if (alive) addStatus(ctx, unit, e.k, e.n);
+      break;
+    case "push":
+      if (alive && unit.side === "enemy") {
+        const i = s.enemies.indexOf(unit);
+        s.enemies.splice(i, 1);
+        s.enemies.splice(Math.max(0, i - e.n), 0, unit);
+        ctx.emit({ t: "move", uid: unit.uid });
+      }
+      break;
+    case "echo":
+      s.echo++;
+      ctx.emit({ t: "echo" });
       break;
     case "attackNow":
       if (alive && unit.side === "hero") heroAttack(ctx, unit);
       else if (alive) enemyAttack(ctx, unit);
       break;
-    case "draw":
-      ctx.emit({ t: "draw", n: drawCards(s, e.n) });
+    case "draw": {
+      const n = drawCards(s, e.n);
+      if (e.discount) for (const c of s.hand.slice(s.hand.length - n)) c.discount = (c.discount ?? 0) + e.discount;
+      ctx.emit({ t: "draw", n });
       break;
+    }
     case "gainAction":
       s.actions += e.n;
       break;

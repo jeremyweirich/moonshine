@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import "./fixtures";
 import { TUNING } from "../src/data/tuning";
 import { discardHand, drawCards } from "../src/game/deck";
 import { endTurn, goblinRound, playCard, previewBattle, startFight, validTargets } from "../src/game/fight";
@@ -34,7 +35,7 @@ describe("deck piles", () => {
   it("played cards go to limbo; end of turn sends hand to discard, temporary cards to exhaust, then limbo to discard", () => {
     const jav = card("javelin");
     const keep = card("snort");
-    const prank = card("prank");
+    const prank = card("hesitation");
     let s = withHand(fight([{ round: 1, enemyId: "shell" }, bossAt(5)]), [jav, keep, prank]);
     s = play(s, jav, { k: "unit", uid: s.enemies[0].uid });
     expect(s.limbo.map((c) => c.uid)).toEqual([jav.uid]);
@@ -79,7 +80,7 @@ describe("deck piles", () => {
   });
 
   it("unplayable and unaffordable cards have no targets", () => {
-    const s = withHand(fight([bossAt(5)]), [card("prank"), card("spear")], 1);
+    const s = withHand(fight([bossAt(5)]), [card("hesitation"), card("spear")], 1);
     expect(validTargets(s, s.hand[0])).toEqual([]);
     expect(validTargets(s, s.hand[1])).toEqual([]);
   });
@@ -176,15 +177,15 @@ describe("round order and abilities", () => {
     expect(s.enemies[0].hp).toBeLessThan(shell.hp);
   });
 
-  it("Dawn first triggers on the turn after a hero is played, and reaches adjacent allies", () => {
+  it("Dawn first triggers on the turn after a hero is played", () => {
     let s = placeHeroes(fight([bossAt(9)]), card("knight"), card("ox", true), card("squire"), card("priest"));
     expect(s.heroes.map((h) => h.attack)).toEqual([3, 3, 2, 1]);
     s = endTurn(s).state;
-    // Ox: +2/+2 to itself and both neighbours; Squire: 3 shield to itself.
+    // Ox: +1/+2 to itself; Squire: 3 shield to itself.
     expect(s.heroes.map((h) => [h.attack, h.hp])).toEqual([
-      [5, 8],
-      [5, 12],
-      [4, 8],
+      [3, 6],
+      [4, 12],
+      [2, 6],
       [1, 6],
     ]);
     expect(s.heroes[2].shield).toBe(3);

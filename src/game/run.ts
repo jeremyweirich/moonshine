@@ -1,7 +1,6 @@
-import { STARTER_DECK } from "../data/cards";
+import { starterDeck } from "../data/cards";
 import { EVENT_POOL, RECRUIT_FLOORS } from "../data/events";
 import { FINAL_FIGHT, FLOOR_FIGHTS, fightDef } from "../data/fights";
-import { STARTING_HERO } from "../data/heroes";
 import { FINAL_FLOOR, islandOf, LAST_FLOOR, localFloor } from "../data/islands";
 import { TUNING } from "../data/tuning";
 import { gainCard, openEvent, removeCard, takeOffer, upgradeCard } from "./events";
@@ -23,7 +22,8 @@ const done = (run: RunState): RunResult => ({ run, steps: [] });
 export const islandFor = (floor: number) => islandOf(Math.min(floor, LAST_FLOOR));
 
 export function newRun(seed: number, spirit = "ox"): RunState {
-  const deck = STARTER_DECK.map((id, i) => ({ uid: i + 1, id, up: id === STARTING_HERO }));
+  // The starting hero is always promoted; everything else starts unupgraded.
+  const deck = starterDeck(spirit).map((id, i) => ({ uid: i + 1, id, up: i === 0 }));
   const run: RunState = {
     seed,
     spirit,
@@ -36,7 +36,9 @@ export function newRun(seed: number, spirit = "ox"): RunState {
     floor: 1,
     nodes: [],
     smithPaid: 0,
-    tavernPaid: 0,
+    troughPaid: 0,
+    bonusActions: 0,
+    bonusDraw: 0,
     losses: 0,
     screen: "floor",
   };
@@ -97,7 +99,11 @@ export function eventRemove(prev: RunState, uid: number): RunState {
 function enterFight(run: RunState, node: number): RunResult {
   run.snapshot = clone({ ...run, snapshot: undefined, fight: undefined });
   run.fightNode = node;
-  const { state, steps } = startFight(run.deck, fightDef(run.nodes[node].fightId!), run.rng, run.maxHp);
+  const { state, steps } = startFight(run.deck, fightDef(run.nodes[node].fightId!), run.rng, {
+    maxHp: run.maxHp,
+    bonusActions: run.bonusActions,
+    bonusDraw: run.bonusDraw,
+  });
   run.fight = state;
   run.screen = "fight";
   return { run, steps };
@@ -120,6 +126,11 @@ export function collectWin(prev: RunState): RunState {
   if (f.status !== "won") return prev;
   run.gold += f.gold;
   run.goldEarned += f.gold;
+  const reward = bossReward(run.floor);
+  if (reward) {
+    run.bonusActions += reward.actions;
+    run.bonusDraw += reward.draw;
+  }
   run.rng = f.rng;
   run.nodes[run.fightNode!].done = true;
   run.fight = undefined;
@@ -128,6 +139,9 @@ export function collectWin(prev: RunState): RunState {
   run.screen = run.floor >= FINAL_FLOOR ? "end" : "floor";
   return run;
 }
+
+/** The island reward for beating this floor's boss: extra actions or draws per turn for the rest of the run. */
+export const bossReward = (floor: number) => TUNING.bossRewards[floor];
 
 /** After a loss: restore the run exactly as it was before the fight, count the loss, and start again. */
 export function retryFight(prev: RunState): RunResult {
@@ -206,6 +220,10 @@ export function debugWin(run: RunState): RunResult {
 export function debugJump(prev: RunState, floor: number): RunState {
   const run = clone(prev);
   run.floor = Math.max(1, Math.min(FINAL_FLOOR, floor));
+  // Jumping past an island boss gives its reward, as beating it would have.
+  const passed = Object.entries(TUNING.bossRewards).filter(([f]) => Number(f) < run.floor);
+  run.bonusActions = passed.reduce((n, [, r]) => n + r.actions, 0);
+  run.bonusDraw = passed.reduce((n, [, r]) => n + r.draw, 0);
   run.nodes = makeFloor(run, run.floor);
   run.fight = run.snapshot = run.event = run.fightNode = undefined;
   run.screen = "floor";

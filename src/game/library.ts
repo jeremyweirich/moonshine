@@ -1,13 +1,13 @@
 import { BEAST_KINDS, SPIRITS, type BeastKind } from "../data/beasts";
-import { ALL_CARDS, STARTER_DECK } from "../data/cards";
+import { ALL_CARDS } from "../data/cards";
 import { BASE_SHAPE, BUILT_POOLS, MECHANICS, POOL_SHAPE, SIGNATURE_SHAPE, SPIRIT_MECHANICS, SPIRIT_SIGNATURES, signaturePool, type Mechanic } from "../data/mechanics";
 import type { CardDef, Category, Rarity } from "./types";
 
 // The card library: every card pool in the design, with the cards built so far
 // and an empty slot for each card still to design. A design reference, not part of a run.
 
-/** Which pools to show: a spirit's base or signature cards, a mechanic pool, or the placeholder pool. */
-export type PoolKey = "base" | "signature" | Mechanic | "placeholder";
+/** Which pools to show: a spirit's base or signature cards, a mechanic pool, or the nightmares. */
+export type PoolKey = "base" | "signature" | Mechanic | "nightmare";
 export type Status = "all" | "built" | "wip";
 
 export interface LibraryFilter {
@@ -38,33 +38,32 @@ export interface LibrarySection {
   live: boolean;
   /** Built cards and empty slots that pass the filter, by category then rarity. */
   entries: Entry[];
-  /** Over the whole pool, ignoring the filter. `total` is null for pools with no set size (placeholder). */
+  /** Over the whole pool, ignoring the filter. `total` is null for pools with no set size (nightmares). */
   built: number;
   total: number | null;
 }
 
-export const CATEGORIES: Category[] = ["hero", "equipment", "standard"];
+export const CATEGORIES: Category[] = ["hero", "equipment", "standard", "nightmare"];
 export const RARITIES: Rarity[] = ["starter", "common", "uncommon", "rare"];
 const MECHANIC_KEYS = Object.keys(MECHANICS) as Mechanic[];
 const spiritName = (s: BeastKind) => SPIRITS.find((x) => x.kind === s)!.name;
 
 type Shape = Record<Category, Partial<Record<Rarity, number>>>;
 
-const tiered = (s: Record<Category, readonly [number, number, number]>): Shape => {
+const tiered = (s: Partial<Record<Category, readonly [number, number, number]>>): Shape => {
   const out = {} as Shape;
-  for (const c of CATEGORIES) out[c] = { common: s[c][0], uncommon: s[c][1], rare: s[c][2] };
+  for (const c of CATEGORIES) {
+    const [common, uncommon, rare] = s[c] ?? [0, 0, 0];
+    out[c] = { common, uncommon, rare };
+  }
   return out;
 };
-const BASE: Shape = { hero: { starter: BASE_SHAPE.hero }, equipment: { starter: BASE_SHAPE.equipment }, standard: { starter: BASE_SHAPE.standard } };
+const BASE = Object.fromEntries(CATEGORIES.map((c) => [c, { starter: BASE_SHAPE[c] }])) as Shape;
 const SIGNATURE = tiered(SIGNATURE_SHAPE);
 const MECHANIC = tiered(POOL_SHAPE);
 
-/** Base cards per spirit. Only Ox has a starting deck so far. */
-function baseCards(spirit: BeastKind): CardDef[] {
-  if (spirit !== "ox") return [];
-  const ids = new Set(STARTER_DECK);
-  return ALL_CARDS.filter((c) => ids.has(c.id));
-}
+/** Base cards per spirit: its starting hero and its starter action. */
+const baseCards = (spirit: BeastKind): CardDef[] => ALL_CARDS.filter((c) => c.rarity === "starter" && c.spirit === spirit);
 
 const order = (c: CardDef | Slot) => CATEGORIES.indexOf(c.category) * 10 + RARITIES.indexOf(c.rarity);
 
@@ -89,7 +88,7 @@ function section(key: string, pool: PoolKey, name: string, spirits: BeastKind[],
   return { key, pool, name, spirits, live, entries: entries(cards, shape), built: cards.length, total: shape && Math.max(shapeTotal(shape), cards.length) };
 }
 
-/** Every pool in the design, unfiltered: per spirit its base and signature, then the mechanic pools, then the placeholder pool. */
+/** Every pool in the design, unfiltered: per spirit its base and signature, then the mechanic pools, then the nightmares. */
 export function allSections(): LibrarySection[] {
   const out: LibrarySection[] = [];
   for (const s of BEAST_KINDS) {
@@ -102,20 +101,20 @@ export function allSections(): LibrarySection[] {
     const spirits = BEAST_KINDS.filter((s) => SPIRIT_MECHANICS[s].includes(m));
     out.push(section(m, m, MECHANICS[m], spirits, BUILT_POOLS.includes(m), ALL_CARDS.filter((c) => c.pool === m), MECHANIC));
   }
-  out.push(section("placeholder", "placeholder", "Placeholder", [...BEAST_KINDS], true, ALL_CARDS.filter((c) => c.pool === "placeholder"), null));
+  out.push(section("nightmare", "nightmare", "Nightmares", [...BEAST_KINDS], true, ALL_CARDS.filter((c) => c.pool === "nightmare"), null));
   return out;
 }
 
 /** The pool choices that make sense for a spirit (or for all spirits). */
 export function poolOptions(spirit: BeastKind | "all"): PoolKey[] {
-  if (spirit === "all") return ["base", "signature", ...MECHANIC_KEYS, "placeholder"];
-  return ["base", "signature", ...SPIRIT_MECHANICS[spirit]];
+  if (spirit === "all") return ["base", "signature", ...MECHANIC_KEYS, "nightmare"];
+  return ["base", "signature", ...SPIRIT_MECHANICS[spirit], "nightmare"];
 }
 
 export function poolLabel(p: PoolKey): string {
   if (p === "base") return "Base";
   if (p === "signature") return "Signature";
-  if (p === "placeholder") return "Placeholder";
+  if (p === "nightmare") return "Nightmares";
   return MECHANICS[p];
 }
 
@@ -124,8 +123,6 @@ export function librarySections(f: LibraryFilter): LibrarySection[] {
   return allSections()
     .filter((s) => {
       if (f.pool !== "all" && s.pool !== f.pool) return false;
-      // The placeholder pool goes to every spirit but belongs to none, so it only shows when asked for or with nothing picked.
-      if (s.pool === "placeholder") return f.pool === "placeholder" || f.spirit === "all";
       return f.spirit === "all" || s.spirits.includes(f.spirit);
     })
     .map((s) => ({

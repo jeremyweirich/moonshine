@@ -59,13 +59,16 @@ const blacksmith: Art = {
   ],
 };
 
-const tavern: Art = {
+/** A wooden trough of slops with a half-eaten card in it. Pig's Trough shows Pig's mask instead (FloorScreen). */
+const trough: Art = {
   parts: [
-    { r: "line", c: WOOD, w: 5, d: "M66 40C80 40 82 66 66 68" },
-    { r: "body", c: WOOD, d: "M28 30L66 30L64 84L30 84Z" },
-    { r: "line", c: "#5A3A22", w: 1.4, op: 0.8, d: "M28 44L66 44M29 70L65 70" },
-    { r: "line", c: "#5A3A22", w: 0.9, op: 0.6, d: "M40 30L41 84M53 30L53 84" },
-    { r: "bone", c: "#F8F0DC", d: "M24 32C22 20 34 16 40 20C44 12 58 12 60 20C68 16 74 26 70 32C60 36 34 36 24 32Z" },
+    { r: "line", c: "#5A3A22", w: 4, d: "M28 66L22 86M72 66L78 86" },
+    { r: "body", c: "#E8DCC0", d: "M52 18L68 23L61 46L45 41Z" },
+    { r: "line", c: CRIMSON, w: 1, d: "M54 26L63 29M52 31L61 34" },
+    { r: "body", c: WOOD, d: "M10 42L90 42L80 70L20 70Z" },
+    { r: "flat", c: "#9AA05A", d: "M14 43C30 36 70 36 86 43C70 48 30 48 14 43Z" },
+    { r: "line", c: "#5A3A22", w: 1.4, op: 0.8, d: "M15 55L85 55" },
+    { r: "line", c: "#5A3A22", w: 0.9, op: 0.6, d: "M38 46L40 70M62 46L60 70" },
   ],
 };
 
@@ -85,6 +88,6 @@ const chest: Art = {
   ],
 };
 
-export const EVENT_ART: Record<EventKind, Art> = { recruit, cardShop, equipShop, blacksmith, tavern, chest };
+export const EVENT_ART: Record<EventKind, Art> = { recruit, cardShop, equipShop, blacksmith, trough, chest };
 
 export const eventArtFor = (kind: EventKind): Art => EVENT_ART[kind];

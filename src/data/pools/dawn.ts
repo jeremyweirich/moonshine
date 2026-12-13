@@ -31,7 +31,7 @@ function card(id: string, name: string, rarity: Rarity, base: CardLevel, up?: Pa
 const DAWN_CARDS: CardDef[] = [
   // Heroes
   hero("earlyBird", "Early Bird", "common", [1, 1], [2, 5, 3, 7], [dawn(buff(1, 3)), dawn(buff(2, 6))]),
-  hero("ironhoof", "Ole' Ironhoof", "uncommon", [2, 1], [5, 2, 6, 4], [
+  hero("ironhoof", "Ol' Ironhoof", "uncommon", [2, 1], [5, 2, 6, 4], [
     { trigger: { k: "dawnEffect" }, scope: "self", effect: { k: "shield", n: 2 } },
     { trigger: { k: "dawnEffect" }, scope: "self", effect: { k: "shield", n: 2 } },
   ]),
@@ -60,7 +60,7 @@ const DAWN_CARDS: CardDef[] = [
   card("fireBlessing", "Fire Blessing", "uncommon", { cost: 2, target: "ally", effects: [{ k: "buff", atk: 4, hp: 0 }, { k: "grant", ability: dawn(buff(2, 0)) }] }, {
     effects: [{ k: "buff", atk: 8, hp: 0 }, { k: "grant", ability: dawn(buff(4, 0)) }],
   }),
-  card("frostBlessing", "Frost Blessing", "uncommon", { cost: 2, target: "ally", effects: [{ k: "buff", atk: 0, hp: 4 }, { k: "grant", ability: dawn(buff(0, 2)) }] }, {
+  card("waterBlessing", "Water Blessing", "uncommon", { cost: 2, target: "ally", effects: [{ k: "buff", atk: 0, hp: 4 }, { k: "grant", ability: dawn(buff(0, 2)) }] }, {
     effects: [{ k: "buff", atk: 0, hp: 8 }, { k: "grant", ability: dawn(buff(0, 4)) }],
   }),
   card("bullheaded", "Bullheaded", "uncommon", { cost: 1, target: "ally", effects: [{ k: "afterDawn", n: 10, then: { k: "attack" } }] }, {
@@ -68,7 +68,7 @@ const DAWN_CARDS: CardDef[] = [
   }),
   card("daybreak", "Daybreak", "uncommon", { cost: 1, effects: [{ k: "triggerDawn", all: true, times: 1 }] }, { keep: true }),
   // Its effect lasts the rest of the fight, so the card itself is spent.
-  card("secondSunrise", "Second Sunrise", "rare", { cost: 1, exhaust: true, effects: [{ k: "duskDawn" }] }, undefined, { unique: true }),
+  card("secondSunrise", "Second Sunrise", "rare", { cost: 3, exhaust: true, effects: [{ k: "duskDawn" }] }, { cost: 2 }, { unique: true }),
   card("astralBlessing", "Astral Blessing", "rare", { cost: 4, target: "ally", effects: [{ k: "flurry" }, { k: "grant", ability: dawn(buff(2, 2)) }] }, {
     cost: 3,
     effects: [{ k: "flurry" }, { k: "grant", ability: dawn(buff(4, 4)) }],
@@ -94,7 +94,7 @@ const ELEMENT: Record<string, Element> = {
   countTheDays: "wood",
   trample: "earth",
   fireBlessing: "fire",
-  frostBlessing: "water",
+  waterBlessing: "water",
   bullheaded: "earth",
   daybreak: "wood",
   secondSunrise: "fire",

@@ -20,9 +20,9 @@ describe("card elements", () => {
     expect(cardElement({ ...def, pool: "dawn", element: "wood" })).toBe("wood");
   });
 
-  it("every built card has an element except Prank, and elemental pools agree with their cards", () => {
+  it("every built card has an element except nightmares, and elemental pools agree with their cards", () => {
     for (const c of ALL_CARDS) {
-      if (c.id === "prank") expect(cardElement(c)).toBeUndefined();
+      if (c.category === "nightmare") expect(cardElement(c)).toBeUndefined();
       else expect(ELEMENTS, c.id).toContain(cardElement(c));
       const poolEl = MECHANIC_ELEMENT[c.pool as Mechanic];
       if (poolEl) expect(cardElement(c), c.id).toBe(poolEl);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { cardDef, STARTER_DECK } from "../src/data/cards";
+import "./fixtures";
+import { cardDef, SPIRIT_CARDS, starterDeck } from "../src/data/cards";
 import { TUNING } from "../src/data/tuning";
-import { smithPrice, tavernPrice } from "../src/game/events";
+import { canSmith, smithPrice, troughPrice } from "../src/game/events";
 import {
   closeEvent,
   collectWin,
@@ -35,10 +36,14 @@ function openKind(run: RunState, kind: EventKind): RunState {
 const fightIndex = (run: RunState) => run.nodes.findIndex((n) => n.kind === "fight");
 
 describe("run setup", () => {
-  it("starts with the Ox deck, Ox promoted", () => {
+  it("starts with the spirit's hero (promoted), one starter card per spirit and 2 Hesitation", () => {
     const run = newRun(1);
-    expect(run.deck.map((c) => c.id)).toEqual(STARTER_DECK);
+    expect(run.deck.map((c) => c.id)).toEqual(starterDeck("ox"));
+    expect(run.deck).toHaveLength(15);
     expect(run.deck.filter((c) => c.up).map((c) => c.id)).toEqual(["ox"]);
+    expect(run.deck.filter((c) => c.id === "hesitation")).toHaveLength(2);
+    expect(new Set(SPIRIT_CARDS.map((c) => c.spirit)).size).toBe(12);
+    expect(SPIRIT_CARDS.every((c) => run.deck.some((d) => d.id === c.id))).toBe(true);
   });
 
   it("floors have 3 distinct events and a fight, with Recruit on floors 1 and 3 of each island", () => {
@@ -91,9 +96,8 @@ describe("events", () => {
 
   it("gear: worn points can't exceed slots, and only out of combat", () => {
     let run = openKind(newRun(2), "recruit");
-    run = eventTake(run, run.event!.offers.findIndex((o) => o.card.id === "knight"));
     run = closeEvent(run);
-    run = debugAddCard(debugAddCard(run, "sword", false), "shieldEq", false);
+    run = debugAddCard(debugAddCard(debugAddCard(run, "knight", false), "sword", false), "shieldEq", false);
     const ox = run.deck.find((c) => c.id === "ox")!;
     const knight = run.deck.find((c) => c.id === "knight")!;
     const sword = run.deck.find((c) => c.id === "sword")!;
@@ -111,12 +115,12 @@ describe("events", () => {
     expect(canWear(inFight, shield.uid, ox.uid)).toBe(false);
   });
 
-  it("removing a hero at the tavern frees its gear", () => {
+  it("removing a hero at Pig's Trough frees its gear", () => {
     let run = debugAddCard(newRun(2), "sword", false);
     const ox = run.deck.find((c) => c.id === "ox")!;
     const sword = run.deck.find((c) => c.id === "sword")!;
     run = wearGear(run, sword.uid, ox.uid);
-    run = eventRemove(openKind(run, "tavern"), ox.uid);
+    run = eventRemove(openKind(run, "trough"), ox.uid);
     expect(run.deck.find((c) => c.uid === sword.uid)!.on).toBeUndefined();
   });
 
@@ -125,7 +129,7 @@ describe("events", () => {
     expect(run.event!.offers.every((o) => o.card.id !== "ox" && !o.card.up)).toBe(true);
     run = eventTake(run, 0);
     run = eventTake(run, 1);
-    expect(run.deck).toHaveLength(13);
+    expect(run.deck).toHaveLength(16);
   });
 
   it("shops charge their price and refuse what you can't afford", () => {
@@ -139,7 +143,7 @@ describe("events", () => {
 
   it("blacksmith: first upgrade each visit is free, paid ones climb by 20 across the run", () => {
     let run = debugAddGold(openKind(newRun(4), "blacksmith"), 1000);
-    const ids = run.deck.filter((c) => c.id !== "ox" && c.id !== "prank").map((c) => c.uid);
+    const ids = run.deck.filter(canSmith).map((c) => c.uid);
     const prices: number[] = [];
     const upgrade = (uid: number) => {
       prices.push(smithPrice(run));
@@ -159,18 +163,19 @@ describe("events", () => {
     expect(run.deck.filter((c) => c.up)).toHaveLength(8);
   });
 
-  it("the blacksmith doesn't upgrade heroes or pranks", () => {
+  it("the blacksmith doesn't upgrade heroes, nightmares, or cards with no upgrade", () => {
     let run = openKind(newRun(4), "recruit");
     run = eventTake(run, 0);
     run = openKind(closeEvent(run), "blacksmith");
     const hero = run.deck.find((c) => c.id !== "ox" && cardDef(c.id).category === "hero")!;
     expect(eventUpgrade(run, hero.uid)).toBe(run);
-    expect(eventUpgrade(run, run.deck.find((c) => c.id === "prank")!.uid)).toBe(run);
+    expect(eventUpgrade(run, run.deck.find((c) => c.id === "hesitation")!.uid)).toBe(run);
+    expect(eventUpgrade(run, run.deck.find((c) => c.id === "scurry")!.uid)).toBe(run);
   });
 
   it("events can be left and reopened as they were, and the free upgrade isn't renewed", () => {
     let run = debugAddGold(openKind(newRun(4), "blacksmith"), 1000);
-    const cards = run.deck.filter((c) => c.id !== "ox" && c.id !== "prank").map((c) => c.uid);
+    const cards = run.deck.filter(canSmith).map((c) => c.uid);
     run = eventUpgrade(run, cards[0]);
     run = closeEvent(run);
     expect(run.nodes[0].done).toBe(true);
@@ -186,21 +191,21 @@ describe("events", () => {
     expect(run.event!.offers[0].sold).toBe(true);
   });
 
-  it("tavern: first removal each visit is free, then 70, 100, 130…", () => {
-    let run = debugAddGold(openKind(newRun(4), "tavern"), 1000);
+  it("Pig's Trough: first removal each visit is free, then 70, 100, 130…", () => {
+    let run = debugAddGold(openKind(newRun(4), "trough"), 1000);
     const prices: number[] = [];
     const remove = () => {
-      prices.push(tavernPrice(run));
+      prices.push(troughPrice(run));
       run = eventRemove(run, run.deck[run.deck.length - 1].uid);
     };
     remove();
     remove();
     remove();
-    run = openKind(closeEvent(run), "tavern");
+    run = openKind(closeEvent(run), "trough");
     remove();
     remove();
-    expect(prices).toEqual([0, TUNING.tavernBase, TUNING.tavernBase + TUNING.tavernStep, 0, TUNING.tavernBase + 2 * TUNING.tavernStep]);
-    expect(run.deck).toHaveLength(12 - 5);
+    expect(prices).toEqual([0, TUNING.troughBase, TUNING.troughBase + TUNING.troughStep, 0, TUNING.troughBase + 2 * TUNING.troughStep]);
+    expect(run.deck).toHaveLength(15 - 5);
   });
 });
 
@@ -239,7 +244,7 @@ describe("seeded runs", () => {
         for (const c of [...run.fight!.hand]) {
           const f = run.fight!;
           const ox = f.heroes[0];
-          const target = c.id === "ox" ? { k: "gap" as const, index: 0 } : c.id === "javelin" && f.enemies[0] ? { k: "unit" as const, uid: f.enemies[0].uid } : ox && c.id === "snort" ? { k: "unit" as const, uid: ox.uid } : null;
+          const target = c.id === "ox" ? { k: "gap" as const, index: 0 } : c.id === "dragonBreath" && f.enemies[0] ? { k: "unit" as const, uid: f.enemies[0].uid } : ox && c.id === "guard" ? { k: "unit" as const, uid: ox.uid } : null;
           if (!target) continue;
           try {
             run = fightPlay(run, c.uid, target).run;

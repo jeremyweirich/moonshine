@@ -31,10 +31,23 @@ function effectText(e: Effect, target: string): string {
     case "shield":
       return `${cap(target)} gets ${e.n} shield.`;
     case "buff":
-      return `${cap(target)} gets ${sign(e.atk)}/${sign(e.hp)}.`;
+      return `${cap(target)} gets ${sign(e.atk)}/${sign(e.hp)}${e.x || e.times !== undefined ? times(e.times ?? 1, e.x) : ""}.`;
+    case "heal":
+      return `Heal ${target} for ${e.n}.${e.overgrowth ? " Overgrowth." : ""}`;
+    case "ward":
+      return `${e.leftmost ? "Your leftmost hero" : cap(target)} gets Ward ${e.n}.`;
+    case "chill":
+      return `Chill ${e.n}.`;
+    case "poison":
+      return `Poison ${e.n}.`;
+    case "push":
+      return `Move it left ${e.n === 1 ? "one place" : `${e.n} places`}.`;
+    case "echo":
+      return "Copy the next card you play.";
     case "attackNow":
       return `It attacks now.`;
     case "draw":
+      if (e.discount) return `Draw ${e.n}. ${e.n === 1 ? "It costs" : "They cost"} ${e.discount} less until played.`;
       return `Draw ${e.n}.`;
     case "gainAction":
       return `Gain ${e.n} action${e.n === 1 ? "" : "s"}.`;
@@ -78,9 +91,11 @@ export function abilityText(a: Ability, subject = "it"): string {
     attack: () => e.k === "attack" && (e.fresh ? `if ${subject} hasn't attacked this turn, it attacks` : `${subject} attacks`),
     triggerDawn: () => (a.scope === "self" ? `trigger ${its} own Dawn effects` : `trigger the Dawn effects of ${who}`),
     dawnEcho: () => "your Dawn effects trigger an additional time",
+    shareDamage: () => (a.scope === "left" ? "takes half of the left ally's damage" : `takes half the damage dealt to ${who}`),
   }[e.k]() as string;
   const when = a.trigger.k === "everyNCards" ? `Every ${a.trigger.n} cards played` : TRIGGER_WORD[a.trigger.k];
-  return when ? `${when}: ${what}.` : `${cap(what)}.`;
+  const text = when ? `${when}: ${what}.` : `${cap(what)}.`;
+  return a.yoke ? `Yoke: ${when ? text : what + "."}` : text;
 }
 
 /** A short label for a gained ability, for the floating text. */
@@ -110,7 +125,10 @@ export function levelText(def: CardDef, lv: CardLevel): string {
   return [kw && kw + ".", ...parts].filter(Boolean).join(" ");
 }
 
-/** "X" for X-cost cards. */
-export const costText = (lv: CardLevel) => (lv.unplayable ? "–" : lv.x ? "X" : String(lv.cost));
+/** What a card costs to play right now: its level's cost minus any discount it picked up in the fight. */
+export const cardCost = (card: CardInst) => Math.max(0, level(card).cost - (card.discount ?? 0));
+
+/** "X" for X-cost cards. `cost` overrides the level's (a discounted card). */
+export const costText = (lv: CardLevel, cost = lv.cost) => (lv.unplayable ? "–" : lv.x ? "X" : String(cost));
 
 export const cardText = (card: CardInst) => levelText(cardDef(card.id), level(card));

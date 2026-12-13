@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import "./fixtures";
 import { BEAST_KINDS } from "../src/data/beasts";
 import { ALL_CARDS, cardDef } from "../src/data/cards";
 import { MECHANICS, POOL_SHAPE, SPIRIT_MECHANICS } from "../src/data/mechanics";
@@ -57,7 +58,9 @@ describe("card design structure", () => {
     const ox = newRun(1, "ox");
     expect(offerPool(ox, "standard").some((c) => c.pool === "dawn")).toBe(true);
     expect(offerPool(newRun(1, "rat"), "standard").some((c) => c.pool === "dawn")).toBe(false);
-    expect(offerPool(ox, "standard").some((c) => c.pool === "placeholder")).toBe(true);
+    // Only designed cards are offered: no starter cards, no nightmares.
+    expect(offerPool(ox, "standard").every((c) => c.pool === "dawn")).toBe(true);
+    expect(offerPool(ox, "hero").map((c) => c.id)).toEqual(["earlyBird", "ironhoof", "harvestCaller", "crowConductor"]);
   });
 
   it("a unique card isn't offered once you own it", () => {
@@ -194,7 +197,7 @@ describe("Dawn", () => {
     const { state, steps } = playCard({ ...withHand(s, [second], 9), duskDawn: false }, second.uid, { k: "none" });
     expect(state.duskDawn).toBe(false);
     expect(steps.map((x) => x.ev.t)).toEqual(["play"]);
-    expect(state.actions).toBe(8);
+    expect(state.actions).toBe(9 - 3);
     expect(state.exhaust.map((c) => c.uid)).toContain(second.uid);
   });
 
@@ -234,6 +237,7 @@ describe("Dawn", () => {
     s = cast(s, card("rousingGong"), onHero(s, 0));
     s = cast(s, card("charge"), onHero(s, 0));
     expect(stats(s)[0]).toEqual([3, 8]);
+    expect(s.heroes[0].abilities.some((a) => a.trigger.k === "onAttack")).toBe(true);
   });
 
   it("worn gear brings its ability into the fight", () => {
@@ -245,8 +249,8 @@ describe("Dawn", () => {
     let s = fight([bossAt(9)], [...deck, ...filler(8)]);
     s = placeHeroes(s, s.hand.find((c) => c.id === "ox")!);
     s = daybreak(s);
-    // Ox +2/+2 to itself, then the hay's +1/+1.
-    expect(stats(s)[0]).toEqual([3 + 3, 10 + 3]);
+    // Ox +1/+2 to itself, then the hay's +1/+1.
+    expect(stats(s)[0]).toEqual([3 + 2, 10 + 3]);
     expect(cardDef("morningHay").up).toBeDefined();
   });
 });

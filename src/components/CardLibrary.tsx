@@ -7,7 +7,7 @@ import { CardDetail } from "./Dialogs";
 
 // The card library (reached from spirit select): every pool in the design, built cards and the slots still to design.
 
-const CATEGORY_LABEL: Record<Category, string> = { hero: "Hero", equipment: "Equipment", standard: "Action" };
+const CATEGORY_LABEL: Record<Category, string> = { hero: "Hero", equipment: "Equipment", standard: "Action", nightmare: "Nightmare" };
 const RARITY_LABEL: Record<Rarity, string> = { starter: "Starter", common: "Common", uncommon: "Uncommon", rare: "Rare" };
 const STATUS_LABEL: Record<Status, string> = { all: "All", built: "Built", wip: "To design" };
 const spiritName = (s: BeastKind) => SPIRITS.find((x) => x.kind === s)!.name;
@@ -84,8 +84,8 @@ export function CardLibrary({ onBack }: { onBack: () => void }) {
               <span className="library-built">{s.total === null ? `${s.built} cards` : `${s.built}/${s.total}`}</span>
             </h2>
             <p className="muted small">
-              {s.pool === "placeholder" ? "Offered to every spirit until its pools are built" : s.spirits.map(spiritName).join(", ")}
-              {s.pool !== "placeholder" && (s.live ? " · in game" : s.built ? " · not offered yet" : "")}
+              {s.pool === "nightmare" ? "Every spirit · 2 Hesitation in every starter deck" : s.spirits.map(spiritName).join(", ")}
+              {s.pool !== "nightmare" && (s.live ? " · in game" : s.built ? " · not offered yet" : "")}
             </p>
             <div className="card-grid">
               {s.entries.map((e, i) =>

@@ -14,8 +14,8 @@ import { Sprite } from "./Sprite";
 
 const SKIES = ["#E8A07A", "#9FB4CC", "#1E1C48"];
 const ELEMENTS: Element[] = ["wood", "fire", "earth", "metal", "water"];
-const CATEGORIES: Category[] = ["hero", "standard", "equipment"];
-const STATS: StatIconKind[] = ["attack", "heart", "shield", "coin", "sun"];
+const CATEGORIES: Category[] = ["hero", "standard", "equipment", "nightmare"];
+const STATS: StatIconKind[] = ["attack", "heart", "shield", "ward", "chill", "poison", "coin", "sun"];
 
 export function ArtSheet() {
   return (

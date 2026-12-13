@@ -5,48 +5,6 @@ import { BONE, circle, CRIMSON, ellipse, GOLD, INK, type Art, type Part } from "
 
 const STEEL = "#8C96A8";
 
-const knight: Art = {
-  parts: [
-    { r: "body", c: "#6A7488", d: "M12 98C14 84 26 77 38 79L62 79C74 77 86 84 88 98Z" },
-    { r: "body", c: CRIMSON, d: "M52 20C56 8 70 4 78 9C70 11 64 15 60 24Z" },
-    { r: "body", c: STEEL, d: "M30 40C30 24 40 16 50 16C60 16 70 24 70 40L70 70C70 78 62 84 50 86C38 84 30 78 30 70Z" },
-    { r: "line", w: 0.9, op: 0.6, d: "M50 17L50 85" },
-    { r: "dark", d: "M33 45L67 45L66 50.5L34 50.5Z" },
-    ...[60, 66, 72].map((y) => ({ r: "dark", m: true, op: 0.7, d: circle(42, y, 1.1) }) as Part),
-    { r: "glow", c: "#FFE9A8", op: 0.8, m: true, d: ellipse(41, 47.6, 3.4, 1) },
-  ],
-};
-
-const squire: Art = {
-  parts: [
-    { r: "body", c: "#7A5A8A", d: "M16 98C18 86 28 80 38 80L62 80C72 80 82 86 84 98Z" },
-    { r: "body", c: "#E2C29C", d: circle(50, 30, 14) },
-    { r: "body", c: "#5A6A9A", d: "M35 26C36 14 64 14 65 26C58 22 42 22 35 26Z" },
-    { r: "dark", m: true, d: circle(45, 31, 1.4) },
-    { r: "line", w: 0.9, d: "M46 37Q50 39 54 37" },
-    // The round shield in front.
-    { r: "body", c: "#8A6040", d: circle(50, 66, 27) },
-    { r: "line", c: "#5A3A22", w: 1, op: 0.7, d: "M50 40L50 92M24 66L76 66" },
-    { r: "line", c: STEEL, w: 3.4, d: "M50 39C65 39 77 51 77 66C77 81 65 93 50 93C35 93 23 81 23 66C23 51 35 39 50 39Z" },
-    { r: "body", c: STEEL, d: circle(50, 66, 7) },
-  ],
-};
-
-const priest: Art = {
-  aura: "#F0C860",
-  parts: [
-    { r: "flat", c: "#FFE6A0", op: 0.55, w: 0, d: circle(50, 38, 26) },
-    { r: "body", c: "#E4D8BC", d: "M50 14C66 14 74 28 74 46L78 98L22 98L26 46C26 28 34 14 50 14Z" },
-    { r: "flat", c: CRIMSON, d: "M40 62L46 62L44 98L36 98Z" },
-    { r: "flat", c: CRIMSON, d: "M54 62L60 62L64 98L56 98Z" },
-    { r: "dark", c: "#2A2030", d: "M50 28C58 28 63 36 63 45C63 54 57 59 50 59C43 59 37 54 37 45C37 36 42 28 50 28Z" },
-    { r: "glow", c: "#FFE9A8", m: true, d: ellipse(44.5, 44, 2.2, 1.3) },
-    // A candle in the hands.
-    { r: "bone", d: "M47 70L53 70L53 84L47 84Z" },
-    { r: "glow", c: "#FFC850", d: "M50 60C53 64 53 67 50 69C47 67 47 64 50 60Z" },
-  ],
-};
-
 const earlyBird: Art = {
   aura: "#F0A050",
   parts: [
@@ -140,4 +98,4 @@ export const FALLBACK_HERO: Art = {
   ],
 };
 
-export const HERO_ART: Record<string, Art> = { knight, squire, priest, earlyBird, ironhoof, harvestCaller, crowConductor };
+export const HERO_ART: Record<string, Art> = { earlyBird, ironhoof, harvestCaller, crowConductor };

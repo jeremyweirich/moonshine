@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BEAST_KINDS } from "../src/data/beasts";
 import { ALL_CARDS } from "../src/data/cards";
 import { ALL_FILTER, allSections, librarySections, poolOptions, type Entry, type LibraryFilter } from "../src/game/library";
 
@@ -12,10 +13,11 @@ describe("card library", () => {
     expect(ids.sort()).toEqual(ALL_CARDS.map((c) => c.id).sort());
   });
 
-  it("sizes the whole design at 720 cards plus the placeholder pool", () => {
+  it("sizes the whole design: 12 spirits × (2 base + 20 signature) + 24 mechanics × 20, plus the nightmares", () => {
     const sized = allSections().filter((s) => s.total !== null);
-    // 12 spirits × (4 base + 16 signature) + 24 mechanics × 20. Ox's base has an extra card (Prank).
-    expect(sized.reduce((n, s) => n + s.total!, 0)).toBe(12 * 20 + 24 * 20 + 1);
+    expect(sized.reduce((n, s) => n + s.total!, 0)).toBe(12 * 22 + 24 * 20);
+    const base = allSections().filter((s) => s.pool === "base");
+    expect(base.map((s) => s.built)).toEqual([1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
   });
 
   it("shows Dawn as built and Poison as all slots", () => {
@@ -34,8 +36,8 @@ describe("card library", () => {
   });
 
   it("narrows to one spirit's pools", () => {
-    expect(view({ spirit: "ox" }).map((s) => s.key)).toEqual(["base:ox", "signature:ox", "healing", "thick", "ward", "dawn"]);
-    expect(poolOptions("ox")).toEqual(["base", "signature", "thick", "healing", "ward", "dawn"]);
+    expect(view({ spirit: "ox" }).map((s) => s.key)).toEqual(["base:ox", "signature:ox", "healing", "thick", "ward", "dawn", "nightmare"]);
+    expect(poolOptions("ox")).toEqual(["base", "signature", "thick", "healing", "ward", "dawn", "nightmare"]);
   });
 
   it("narrows to one mechanic", () => {
@@ -48,7 +50,7 @@ describe("card library", () => {
     expect(cardsOf(heroes[0].entries)).toEqual(["harvestCaller", "crowConductor"]);
     const built = view({ status: "built" });
     expect(built.every((s) => s.entries.every((e) => "card" in e))).toBe(true);
-    expect(built.map((s) => s.key)).toEqual(["base:ox", "dawn", "placeholder"]);
+    expect(built.map((s) => s.key)).toEqual([...BEAST_KINDS.map((k) => `base:${k}`), "dawn", "nightmare"]);
     expect(view({ status: "wip", pool: "dawn" })).toEqual([]);
   });
 });

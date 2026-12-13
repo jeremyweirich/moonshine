@@ -25,6 +25,7 @@ import {
   eventUpgrade,
   fightEndTurn,
   fightPlay,
+  bossReward,
   islandFor,
   newRun,
   nextFloor,
@@ -200,7 +201,9 @@ function Game() {
         />
       )}
 
-      {fightOver && <FightOver fight={fight} onContinue={() => setRun(collectWin(run))} onRetry={() => apply(retryFight(run))} />}
+      {fightOver && (
+        <FightOver fight={fight} reward={bossReward(run.floor)} onContinue={() => setRun(collectWin(run))} onRetry={() => apply(retryFight(run))} />
+      )}
 
       {dialogs.map((d, i) => {
         if (d.k === "card") return <CardDetail key={i} card={d.card} onClose={closeTop} />;

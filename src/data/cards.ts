@@ -1,194 +1,46 @@
-import type { CardDef } from "../game/types";
+import type { BeastKind } from "./beasts";
+import type { CardDef, CardLevel, Element } from "../game/types";
 import { HEROES } from "./heroes";
 import { DAWN_POOL } from "./pools/dawn";
 
-// Placeholder cards. Text is generated from the effects, so a card is just data.
+// Starter cards and nightmares. Text is generated from the effects, so a card is just data.
 
-export const EQUIPMENT: CardDef[] = [
-  {
-    id: "sword",
-    name: "Sword",
-    category: "equipment",
-    rarity: "common",
-    element: "metal",
-    pool: "placeholder",
-    base: { cost: 1, target: "ally", effects: [{ k: "equip", atk: 4, hp: 0 }] },
-    up: { cost: 1, target: "ally", effects: [{ k: "equip", atk: 6, hp: 0 }] },
-  },
-  {
-    id: "shieldEq",
-    name: "Shield",
-    category: "equipment",
-    rarity: "common",
-    element: "earth",
-    pool: "placeholder",
-    base: { cost: 1, target: "ally", effects: [{ k: "equip", atk: 0, hp: 6 }] },
-    up: { cost: 1, target: "ally", effects: [{ k: "equip", atk: 0, hp: 10 }] },
-  },
+/** One starter action per spirit (the sheet's Starter rows). No upgrade written: it can't be upgraded. */
+function starter(spirit: BeastKind, id: string, name: string, element: Element, base: CardLevel, up?: Partial<CardLevel>): CardDef {
+  return { id, name, category: "standard", rarity: "starter", spirit, element, base, up: up && { ...base, ...up } };
+}
+
+const hit = (n: number) => ({ k: "damage", n }) as const;
+
+export const SPIRIT_CARDS: CardDef[] = [
+  starter("rat", "scurry", "Scurry", "water", { cost: 1, effects: [{ k: "draw", n: 1, discount: 2 }] }),
+  starter("ox", "gore", "Gore", "earth", { cost: 2, target: "ally", effects: [{ k: "buff", atk: 2, hp: 0 }, { k: "attackNow" }] }),
+  starter("tiger", "rake", "Rake", "metal", { cost: 1, target: "enemy", effects: [hit(5), { k: "ward", n: 1, leftmost: true }] }, {
+    effects: [hit(10), { k: "ward", n: 1, leftmost: true }],
+  }),
+  starter("rabbit", "moonHerb", "Moon Herb", "wood", { cost: 1, target: "ally", effects: [{ k: "heal", n: 5, overgrowth: true }] }, {
+    effects: [{ k: "heal", n: 8, overgrowth: true }],
+  }),
+  starter("dragon", "dragonBreath", "Dragon's Breath", "fire", { cost: 1, target: "enemy", exhaust: true, effects: [hit(15)] }, { effects: [hit(30)] }),
+  starter("snake", "frozenFangs", "Frozen Fangs", "water", { cost: 1, target: "enemy", effects: [{ k: "chill", n: 2 }, { k: "poison", n: 3 }] }, {
+    effects: [{ k: "chill", n: 3 }, { k: "poison", n: 4 }],
+  }),
+  starter("horse", "hoofbeats", "Hoofbeats", "fire", { cost: 1, effects: [{ k: "draw", n: 2 }] }, { effects: [{ k: "draw", n: 3 }] }),
+  starter("goat", "headbutt", "Headbutt", "earth", { cost: 1, target: "enemy", effects: [hit(5), { k: "push", n: 1 }] }, { effects: [hit(5), { k: "push", n: 2 }] }),
+  starter("monkey", "monkeySee", "Monkey See, Monkey Do", "metal", { cost: 1, effects: [{ k: "echo" }] }, { cost: 0 }),
+  starter("rooster", "blast", "Blast", "fire", { cost: 1, target: "enemy", exhaust: true, effects: [hit(15)] }, { effects: [hit(30)] }),
+  starter("dog", "guard", "Guard", "earth", { cost: 1, target: "ally", effects: [{ k: "shield", n: 8 }] }, { effects: [{ k: "shield", n: 12 }] }),
+  starter("pig", "gorge", "Gorge", "earth", { cost: 0, x: true, target: "ally", effects: [{ k: "buff", atk: 2, hp: 2, times: 0, x: true }] }, {
+    effects: [{ k: "buff", atk: 2, hp: 2, times: 1, x: true }],
+  }),
 ];
 
-export const STANDARD: CardDef[] = [
-  // Ox starter cards
-  {
-    id: "javelin",
-    name: "Javelin",
-    category: "standard",
-    rarity: "starter",
-    element: "metal",
-    base: { cost: 1, target: "enemy", effects: [{ k: "damage", n: 5 }] },
-    up: { cost: 1, target: "enemy", effects: [{ k: "damage", n: 8 }] },
-  },
-  {
-    id: "gore",
-    name: "Gore",
-    category: "standard",
-    rarity: "starter",
-    element: "earth",
-    base: { cost: 2, target: "ally", effects: [{ k: "buff", atk: 2, hp: 0 }, { k: "attackNow" }] },
-    up: { cost: 2, target: "ally", effects: [{ k: "buff", atk: 5, hp: 0 }, { k: "attackNow" }] },
-  },
-  {
-    id: "snort",
-    name: "Snort",
-    category: "standard",
-    rarity: "starter",
-    element: "water",
-    base: { cost: 1, target: "ally", effects: [{ k: "shield", n: 5 }, { k: "buff", atk: 0, hp: 2 }] },
-    up: { cost: 1, target: "ally", effects: [{ k: "shield", n: 7 }, { k: "buff", atk: 1, hp: 3 }] },
-  },
-  {
-    id: "prank",
-    name: "Prank",
-    category: "standard",
-    rarity: "starter",
-    base: { cost: 0, unplayable: true, temporary: true },
-  },
-
-  // Placeholder pool
-  {
-    id: "spark",
-    name: "Spark",
-    category: "standard",
-    rarity: "common",
-    element: "fire",
-    pool: "placeholder",
-    base: { cost: 0, target: "enemy", effects: [{ k: "damage", n: 3 }] },
-    up: { cost: 0, target: "enemy", effects: [{ k: "damage", n: 5 }] },
-  },
-  {
-    id: "rally",
-    name: "Rally",
-    category: "standard",
-    rarity: "common",
-    element: "metal",
-    pool: "placeholder",
-    base: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 1, hp: 1 }] },
-    up: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 2, hp: 2 }] },
-  },
-  {
-    id: "rummage",
-    name: "Rummage",
-    category: "standard",
-    rarity: "common",
-    element: "water",
-    pool: "placeholder",
-    base: { cost: 1, effects: [{ k: "draw", n: 2 }] },
-    up: { cost: 1, effects: [{ k: "draw", n: 3 }] },
-  },
-  {
-    id: "brace",
-    name: "Brace",
-    category: "standard",
-    rarity: "common",
-    element: "earth",
-    pool: "placeholder",
-    base: { cost: 1, target: "ally", effects: [{ k: "shield", n: 8 }] },
-    up: { cost: 1, target: "ally", effects: [{ k: "shield", n: 12 }] },
-  },
-  {
-    id: "charge",
-    name: "Charge",
-    category: "standard",
-    rarity: "common",
-    element: "metal",
-    pool: "placeholder",
-    base: { cost: 1, target: "ally", effects: [{ k: "attackNow" }] },
-    up: { cost: 0, target: "ally", effects: [{ k: "attackNow" }] },
-  },
-  {
-    id: "focus",
-    name: "Focus",
-    category: "standard",
-    rarity: "uncommon",
-    element: "water",
-    pool: "placeholder",
-    base: { cost: 0, exhaust: true, effects: [{ k: "gainAction", n: 1 }, { k: "draw", n: 1 }] },
-    up: { cost: 0, exhaust: true, effects: [{ k: "gainAction", n: 2 }, { k: "draw", n: 1 }] },
-  },
-  {
-    id: "spear",
-    name: "Spear",
-    category: "standard",
-    rarity: "uncommon",
-    element: "metal",
-    pool: "placeholder",
-    base: { cost: 2, target: "enemy", effects: [{ k: "damage", n: 12 }] },
-    up: { cost: 2, target: "enemy", effects: [{ k: "damage", n: 18 }] },
-  },
-  {
-    id: "warcry",
-    name: "War Cry",
-    category: "standard",
-    rarity: "uncommon",
-    element: "fire",
-    pool: "placeholder",
-    base: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 3, hp: 0 }] },
-    up: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 5, hp: 0 }] },
-  },
-  {
-    id: "fortify",
-    name: "Fortify",
-    category: "standard",
-    rarity: "uncommon",
-    element: "earth",
-    pool: "placeholder",
-    base: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 0, hp: 6 }, { k: "shield", n: 4 }] },
-    up: { cost: 1, target: "ally", effects: [{ k: "buff", atk: 0, hp: 10 }, { k: "shield", n: 6 }] },
-  },
-  {
-    id: "meteor",
-    name: "Meteor",
-    category: "standard",
-    rarity: "rare",
-    element: "fire",
-    pool: "placeholder",
-    base: { cost: 2, target: "enemy", exhaust: true, effects: [{ k: "damage", n: 25 }] },
-    up: { cost: 2, target: "enemy", exhaust: true, effects: [{ k: "damage", n: 35 }] },
-  },
-  {
-    id: "inspire",
-    name: "Inspire",
-    category: "standard",
-    rarity: "rare",
-    element: "wood",
-    pool: "placeholder",
-    base: { cost: 1, target: "ally", exhaust: true, effects: [{ k: "buff", atk: 4, hp: 4 }, { k: "attackNow" }] },
-    up: { cost: 1, target: "ally", exhaust: true, effects: [{ k: "buff", atk: 6, hp: 6 }, { k: "attackNow" }] },
-  },
-  {
-    id: "haste",
-    name: "Haste",
-    category: "standard",
-    rarity: "rare",
-    element: "wood",
-    pool: "placeholder",
-    base: { cost: 0, exhaust: true, effects: [{ k: "gainAction", n: 2 }, { k: "draw", n: 2 }] },
-    up: { cost: 0, exhaust: true, effects: [{ k: "gainAction", n: 2 }, { k: "draw", n: 3 }] },
-  },
+/** Negative cards. No rarity, no element, no upgrade. */
+export const NIGHTMARES: CardDef[] = [
+  { id: "hesitation", name: "Hesitation", category: "nightmare", rarity: "starter", pool: "nightmare", base: { cost: 0, unplayable: true, temporary: true } },
 ];
 
-/** Placeholder cards (pool "placeholder") stand in for the spirit pools that aren't designed yet. */
-export const ALL_CARDS: CardDef[] = [...HEROES, ...EQUIPMENT, ...STANDARD, ...DAWN_POOL];
+export const ALL_CARDS: CardDef[] = [...HEROES, ...SPIRIT_CARDS, ...NIGHTMARES, ...DAWN_POOL];
 
 const BY_ID = new Map(ALL_CARDS.map((c) => [c.id, c]));
 
@@ -198,11 +50,16 @@ export function cardDef(id: string): CardDef {
   return def;
 }
 
-/** The Ox starter deck, as card ids. The hero is promoted; the rest start unupgraded. */
-export const STARTER_DECK: string[] = [
-  "ox",
-  "javelin", "javelin", "javelin",
-  "gore", "gore", "gore",
-  "snort", "snort", "snort",
-  "prank", "prank",
-];
+/** Test fixtures only: makes extra cards known to `cardDef`. */
+export function registerCards(defs: CardDef[]) {
+  for (const d of defs) BY_ID.set(d.id, d);
+}
+
+/**
+ * The starter deck, as card ids: the spirit's own hero (always promoted), one starter card per spirit, and 2 Hesitation.
+ * Every spirit gets the same deck apart from its hero. A spirit whose hero isn't built yet starts with Ox.
+ */
+export function starterDeck(spirit: string): string[] {
+  const hero = HEROES.some((h) => h.id === spirit) ? spirit : "ox";
+  return [hero, ...SPIRIT_CARDS.map((c) => c.id), "hesitation", "hesitation"];
+}

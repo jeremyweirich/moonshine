@@ -2247,6 +2247,8 @@ h3.sub {
   margin: 0;
   font-size: clamp(14px, 1.95vh, 16px);
   line-height: 1.35;
+  /* Room for the longest blurb, so the grid doesn't jump between spirits. */
+  min-height: calc(4 * 1.35em);
   color: #3a2c22;
 }
 

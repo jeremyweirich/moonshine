@@ -95,7 +95,7 @@ export function ClassSelect({ onBegin, onBack, onLibrary }: { onBegin: (spirit: 
               Card library
             </button>
             <button className="ink-btn" disabled={!spirit.playable} onClick={() => onBegin(picked)}>
-              {spirit.playable ? "Begin" : "Not yet"}
+              {spirit.playable ? "Begin" : "Coming soon"}
             </button>
           </div>
         </div>

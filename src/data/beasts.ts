@@ -199,7 +199,7 @@ export const BEASTS: Record<BeastKind, Beast> = {
   },
 };
 
-/** The spirit you play as, picked on the select screen. Blurbs are placeholders until the classes are designed. */
+/** The spirit you play as, picked on the select screen. Blurbs follow the identities in docs/MECHANICS.md §2. */
 export interface Spirit {
   kind: BeastKind;
   name: string;
@@ -210,15 +210,61 @@ export interface Spirit {
   playable: boolean;
 }
 
-const LOREM = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua, ut enim ad minim veniam.";
-
-const COMPLEXITY: Record<BeastKind, 1 | 2 | 3> = { rat: 2, ox: 1, tiger: 2, rabbit: 1, dragon: 3, snake: 3, horse: 2, goat: 2, monkey: 3, rooster: 2, dog: 1, pig: 1 };
+const ABOUT: Record<BeastKind, { complexity: 1 | 2 | 3; blurb: string }> = {
+  rat: {
+    complexity: 2,
+    blurb: "The hoarder. The Rat stashes a card each turn to draw later, and some cards ripen while they wait. Draws deep, poisons and pockets gold.",
+  },
+  ox: {
+    complexity: 1,
+    blurb: "Steady and strong. The Ox grows itself and the heroes beside it every round, and wears its gear well. A good first spirit.",
+  },
+  tiger: {
+    complexity: 2,
+    blurb: "The barbarian. The Tiger fights beside its heroes, pounces on any enemy, and grows angrier with every wound. Pays for power in blood.",
+  },
+  rabbit: {
+    complexity: 2,
+    blurb: "The moon's alchemist. The Rabbit brews potions, heals its heroes and sends out decoys to take the hits. Gather herbs for stronger brews.",
+  },
+  dragon: {
+    complexity: 2,
+    blurb: "Bold and direct. The Dragon burns and blasts, and its astral spells hit harder the more elements you play in a turn. Little in the way of defense.",
+  },
+  snake: {
+    complexity: 3,
+    blurb: "The venomist. The Snake piles poison, burn, chill and curses on its prey, and its coils strike hardest at enemies suffering from many at once.",
+  },
+  horse: {
+    complexity: 3,
+    blurb: "Speed. The Horse starts each turn at a walk and gallops as you play more cards. Cheap cards and big draws, but fragile if it stops running.",
+  },
+  goat: {
+    complexity: 2,
+    blurb: "The flock. The Goat gathers a Herd that grows with every call, rallies it to strike, and isn't above a sacrifice to get its way.",
+  },
+  monkey: {
+    complexity: 3,
+    blurb: "The shapeshifter. The Monkey copies cards, borrows enemies' bodies and plays tricks, and some of its cards change after a fight.",
+  },
+  rooster: {
+    complexity: 2,
+    blurb: "Timing is everything. The Rooster rewards the first card of a turn and the one that spends your last action, and greets every dawn.",
+  },
+  dog: {
+    complexity: 1,
+    blurb: "The loyal hunter. The Dog fetches cards back from the discard pile, shields its pack and rallies its heroes to strike. Easy to learn.",
+  },
+  pig: {
+    complexity: 1,
+    blurb: "The glutton. The Pig eats cards for max HP, hides behind thick shields, and spends every coin it finds. Bigger is better.",
+  },
+};
 
 export const SPIRITS: Spirit[] = BEAST_KINDS.map((kind) => ({
   kind,
   name: kind[0].toUpperCase() + kind.slice(1),
-  complexity: COMPLEXITY[kind],
-  blurb: kind === "ox" ? "Steady and strong. The Ox grows itself and the heroes beside it every round, and wears its gear well. A good first spirit." : LOREM,
+  ...ABOUT[kind],
   playable: kind === "ox",
 }));
 

@@ -2,7 +2,8 @@
 
 Every non-fight node on a floor is an event. Floor rules (3 events and 1 fight, open every event, reopen freely until you leave) are in [SPEC.md §2](SPEC.md#2-run-structure).
 
-- Each floor draws 3 different events from the pool below. Recruit is forced on floors 1 and 3 of every island.
+- Floor 1 always has **Recruit**, **Chest** and a **Blessing**: there is no gold yet, so it offers only free things.
+- Every other floor draws 3 different events from the pool below. Recruit is forced on floors 1 and 3 of every island.
 - Story events (the penguin chain) take one of the 3 event slots on their floor.
 - Prices: common 25–75g, uncommon 50–100g, rare 75–150g.
 
@@ -16,6 +17,7 @@ Every non-fight node on a floor is an event. Floor rules (3 events and 1 fight, 
 | **Blacksmith** | Upgrade cards (not heroes). Only upgradable cards are shown; tap one to upgrade it. The first upgrade at each blacksmith is free (leaving and coming back doesn't give another). After that, each paid upgrade costs 20, then 40, 60, … (+20 each time). The price climbs across the whole run, and free upgrades don't raise it. Example: visit 1 is free, then 20; visit 2 is free, then 40, then 60; visit 3 is free, then 80. |
 | **Pig's Trough** (spirit merchant) | Pig eats cards from your deck, for a price. Same pattern as the blacksmith: the first card at each Trough is free, then 70, 100, 130, … (+30 per paid removal, across the run). Replaces the old Tavern. |
 | **Chest** | Choose 1 of 3 cards for free, or skip. |
+| **Blessing** (floor 1 only, placeholder) | Choose 1 of 3 blessings, or skip. Until blessings are designed ([BLESSINGS.md](BLESSINGS.md)), each one is just 50 gold. |
 | **Monkey's Stall** (spirit merchant, later) | Monkey transforms a card into a random card of the same type from your pools. The first transform at each stall is free, then 50, 100, 150, … (+50 per paid transform, across the run). Replaces the old Mystic. |
 
 ## 2. Spirit merchants

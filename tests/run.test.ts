@@ -13,6 +13,7 @@ import {
   takeOffGear,
   wearGear,
   debugWin,
+  eventBless,
   eventRemove,
   eventTake,
   eventUpgrade,
@@ -261,5 +262,24 @@ describe("seeded runs", () => {
   it("the same seed and the same actions reproduce exactly", () => {
     expect(script(123)).toEqual(script(123));
     expect(script(123)).not.toEqual(script(124));
+  });
+});
+
+describe("floor 1 and blessings", () => {
+  it("floor 1 is always Recruit, Chest and a Blessing", () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const kinds = newRun(seed).nodes.filter((n) => n.kind !== "fight").map((n) => n.kind);
+      expect([...kinds].sort()).toEqual(["blessing", "chest", "recruit"]);
+    }
+  });
+
+  it("a blessing (placeholder) gives 50 gold, once", () => {
+    let run = openKind(newRun(2), "blessing");
+    run = eventBless(run, 1);
+    expect(run.gold).toBe(TUNING.blessingGold);
+    expect(run.event!.chosen).toBe(1);
+    expect(eventBless(run, 0)).toBe(run);
+    run = openNode(closeEvent(run), 0).run;
+    expect(eventBless(run, 2)).toBe(run);
   });
 });

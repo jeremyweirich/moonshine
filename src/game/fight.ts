@@ -2,7 +2,7 @@ import { cardDef } from "../data/cards";
 import { enemyDef } from "../data/enemies";
 import { TUNING } from "../data/tuning";
 import { abilityName, cardCost, cardName, isEquipment, isHero, level } from "./cards";
-import { discardHand, drawCards, drawOpeningHand, shuffleDeck } from "./deck";
+import { discardHand, drawCards, drawOpeningHand, fightDeck } from "./deck";
 import { Rng } from "./rng";
 import type { Ability, CardInst, Effect, FightDef, FightEvent, FightState, FightView, Phase, PlayTarget, Step, Unit } from "./types";
 
@@ -75,7 +75,7 @@ export function startFight(deck: CardInst[], def: FightDef, rngState: number, op
     status: "player",
     rng: 0,
     nextUid: 1,
-    draw: shuffleDeck(deck.filter((c) => c.on === undefined), rng),
+    draw: fightDeck(deck.filter((c) => c.on === undefined), rng, TUNING.drawPerTurn + (opts.bonusDraw ?? 0)),
     hand: [],
     worn: deck.filter((c) => c.on !== undefined).map((c) => ({ ...c })),
     limbo: [],

@@ -15,7 +15,11 @@ export const EVENTS: Record<EventKind, EventInfo> = {
   blacksmith: { name: "Blacksmith", line: "Upgrade a card. First one free." },
   trough: { name: "Pig's Trough", line: "“Feed me a card. First one's on the house.”", spirit: "pig" },
   chest: { name: "Chest", line: "Take a card, free." },
+  blessing: { name: "Blessing", line: "Choose one of three blessings." },
 };
+
+/** Placeholder blessings until they're designed (docs/BLESSINGS.md): each one is just gold. */
+export const BLESSINGS = [{ name: "Blessing of the Sun" }, { name: "Blessing of the Moon" }, { name: "Blessing of the Stars" }];
 
 /**
  * A spirit never meets itself: playing as a merchant's spirit, that merchant's slot is a plain stall with the same
@@ -29,6 +33,9 @@ export function eventInfo(kind: EventKind, playing: string): EventInfo {
   const info = EVENTS[kind];
   return info.spirit === playing ? (PLAIN[kind] ?? { ...info, spirit: undefined }) : info;
 }
+
+/** Floors whose 3 events are fixed (in a random order). Floor 1: nothing to buy yet, so free things only. */
+export const FIXED_FLOORS: Record<number, EventKind[]> = { 1: ["recruit", "chest", "blessing"] };
 
 /** Events that can fill the non-recruit slots of a floor. */
 export const EVENT_POOL: EventKind[] = ["cardShop", "equipShop", "blacksmith", "trough", "chest"];

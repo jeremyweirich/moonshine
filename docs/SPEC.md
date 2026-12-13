@@ -58,7 +58,7 @@ Played mostly on a phone: portrait, about 390×844, touch only. On desktop the s
   - Drawing from an empty draw pile shuffles the discard pile into it. Limbo isn't shuffled in.
   - Exhausted cards are out until the end of the fight. All piles go back into one deck at the start of each fight.
 - **Hero cards** don't go to limbo; they go on the board (§4.2). When a hero dies or is replaced, it's exhausted for the rest of that fight and is back in the deck next fight.
-- The **opening hand** of each fight has at least one hero card.
+- **Hero draw bias** (start of each fight only): the other cards are shuffled, then the heroes are shuffled into the top third of the draw pile, so they come up in the first few turns. If the opening hand would have no hero, the deal is redone, so the opening hand always has one. Reshuffling the discard pile later in the fight is a plain shuffle.
 - **Targeting**: a card targets nothing, one enemy, one ally, or one unit on either side; never more than one. Effects that make a hero attack use its normal target, the leftmost enemy.
 - **Upgrades**: every card has a base and an upgraded version, and can be upgraded only once. Upgrading a hero is called **promotion** (§5).
 
@@ -281,4 +281,4 @@ The look is "round 4": IM Fell English type, parchment panels with ink borders, 
 
 ## 12. Later (cut from the current build)
 
-Playable spirits other than Ox · signature cards and the remaining packages · path forks on islands 2–3 (the first and third floors of islands 2 and 3 offer a choice of two paths, such as blacksmith vs card shop) · Monkey's transform merchant · Blessings · a free-promotion event, selling heroes, and per-island recruit variants · recruit rerolls · chest variants (reroll, yes/no) · act- and island-specific events beyond the penguin chain · unique encounters that replace your own spirit's merchant · a draw bias for hands 2–3 · a final gold sink before the last boss · scoring · more nightmare cards · enemy abilities · saving a run in progress.
+Playable spirits other than Ox · signature cards and the remaining packages · path forks on islands 2–3 (the first and third floors of islands 2 and 3 offer a choice of two paths, such as blacksmith vs card shop) · Monkey's transform merchant · Blessings (beyond the floor 1 placeholder) · a free-promotion event, selling heroes, and per-island recruit variants · recruit rerolls · chest variants (reroll, yes/no) · act- and island-specific events beyond the penguin chain · unique encounters that replace your own spirit's merchant · a final gold sink before the last boss · scoring · more nightmare cards · enemy abilities · saving a run in progress.

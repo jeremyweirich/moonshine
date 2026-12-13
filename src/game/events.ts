@@ -1,6 +1,6 @@
 import type { BeastKind } from "../data/beasts";
 import { ALL_CARDS, cardDef } from "../data/cards";
-import { OFFERS_PER_EVENT } from "../data/events";
+import { BLESSINGS, OFFERS_PER_EVENT } from "../data/events";
 import { BUILT_POOLS, signaturePool, SPIRIT_MECHANICS } from "../data/mechanics";
 import { TUNING } from "../data/tuning";
 import { canUpgrade, isHero } from "./cards";
@@ -57,6 +57,16 @@ export function openEvent(run: RunState, node: number, kind: EventKind, island: 
   }));
   run.rng = rng.state;
   return { node, kind, offers, taken: false, freeUsed: false };
+}
+
+/** A blessing: one pick, for now just gold. */
+export function takeBlessing(run: RunState, i: number): boolean {
+  const ev = run.event!;
+  if (ev.kind !== "blessing" || ev.taken || i < 0 || i >= BLESSINGS.length) return false;
+  run.gold += TUNING.blessingGold;
+  ev.taken = true;
+  ev.chosen = i;
+  return true;
 }
 
 export const smithPrice = (run: RunState) => (run.event?.freeUsed ? TUNING.smithStep * (run.smithPaid + 1) : 0);

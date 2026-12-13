@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { cardDef } from "../data/cards";
 import { enemyDef } from "../data/enemies";
-import { eventInfo } from "../data/events";
+import { BLESSINGS, eventInfo } from "../data/events";
+import { TUNING } from "../data/tuning";
 import { fightDef } from "../data/fights";
 import { FINAL_FLOOR, islandOf, ISLANDS, LAST_FLOOR } from "../data/islands";
 import { cardName } from "../game/cards";
@@ -79,13 +80,14 @@ export function FloorScreen({ run, onOpen, onNext }: { run: RunState; onOpen: (i
 interface EventProps {
   run: RunState;
   onTake: (i: number) => void;
+  onBless: (i: number) => void;
   onUpgrade: (uid: number) => void;
   onRemove: (uid: number) => void;
   onCard: (card: CardInst) => void;
   onClose: () => void;
 }
 
-export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }: EventProps) {
+export function EventPanel({ run, onTake, onBless, onUpgrade, onRemove, onCard, onClose }: EventProps) {
   const ev = run.event!;
   const info = eventInfo(ev.kind, run.spirit);
   const [chosen, setChosen] = useState<CardInst | null>(null);
@@ -110,7 +112,22 @@ export function EventPanel({ run, onTake, onUpgrade, onRemove, onCard, onClose }
           </button>
         </div>
         <p className="muted">{info.line}</p>
-        {deckService ? (
+        {ev.kind === "blessing" ? (
+          <div className="blessings">
+            {BLESSINGS.map((b, i) => (
+              <div key={b.name} className={`blessing ${ev.chosen === i ? "chosen" : ""}`}>
+                <span className="blessing-art">
+                  <Sprite art={eventArtFor("blessing")} still />
+                </span>
+                <b>{b.name}</b>
+                <span className="muted small">Gain {TUNING.blessingGold} gold.</span>
+                <button className="buy" disabled={ev.taken} onClick={() => onBless(i)}>
+                  {ev.chosen === i ? "Taken" : "Take"}
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : deckService ? (
           <DeckService cards={smith ? run.deck.filter(canSmith) : run.deck} verb={verb.toLowerCase()} costLabel={costLabel} onPick={setChosen} />
         ) : ev.offers.length === 0 ? (
           <p className="muted">{ev.kind === "recruit" ? "Every hero you could recruit is already promoted." : "Nothing on offer."}</p>

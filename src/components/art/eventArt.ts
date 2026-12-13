@@ -88,6 +88,17 @@ const chest: Art = {
   ],
 };
 
-export const EVENT_ART: Record<EventKind, Art> = { recruit, cardShop, equipShop, blacksmith, trough, chest };
+/** A star wreathed in light, for blessings. */
+const blessing: Art = {
+  aura: "#FFE08A",
+  parts: [
+    { r: "flat", c: "#FFF0C0", op: 0.55, w: 0, d: circle(50, 50, 34) },
+    { r: "line", c: GOLD, w: 1.4, op: 0.8, d: "M50 8L50 22M50 78L50 92M8 50L22 50M78 50L92 50M20 20L30 30M70 70L80 80M20 80L30 70M70 30L80 20" },
+    { r: "body", c: GOLD, d: "M50 22L57 42L78 43L61 56L67 77L50 65L33 77L39 56L22 43L43 42Z" },
+    { r: "glow", c: "#FFF6D8", d: circle(50, 50, 4) },
+  ],
+};
+
+export const EVENT_ART: Record<EventKind, Art> = { recruit, cardShop, equipShop, blacksmith, trough, chest, blessing };
 
 export const eventArtFor = (kind: EventKind): Art => EVENT_ART[kind];

@@ -305,7 +305,7 @@ export interface Step {
 }
 
 /** trough: Pig's Trough, the removal merchant. */
-export type EventKind = "recruit" | "cardShop" | "equipShop" | "blacksmith" | "trough" | "chest";
+export type EventKind = "recruit" | "cardShop" | "equipShop" | "blacksmith" | "trough" | "chest" | "blessing";
 
 export interface FloorNode {
   kind: "fight" | EventKind;
@@ -327,8 +327,10 @@ export interface EventState {
   kind: EventKind;
   /** Shops, recruit and chest. Blacksmith and trough work on the deck instead. */
   offers: Offer[];
-  /** Recruit and chest: one pick only. */
+  /** Recruit, chest and blessing: one pick only. */
   taken: boolean;
+  /** Blessing: the choice taken. */
+  chosen?: number;
   /** Blacksmith and trough: the first use of a visit is free. */
   freeUsed: boolean;
 }

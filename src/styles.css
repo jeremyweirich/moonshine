@@ -2643,3 +2643,38 @@ h3.sub {
 .card.cat-nightmare .card-cat {
   font-size: 6.5px;
 }
+
+/* Blessing event: three choices side by side. */
+.blessings {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 14px 0 4px;
+}
+
+.blessing {
+  flex: 1;
+  max-width: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 6px;
+  background: rgba(255, 248, 230, 0.45);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.blessing.chosen {
+  border-color: var(--gold);
+  box-shadow: 0 0 8px rgba(242, 195, 80, 0.7);
+}
+
+.blessing-art {
+  width: 56px;
+  height: 56px;
+  display: block;
+}

@@ -1,6 +1,6 @@
 # Zodiac blessings (stub)
 
-Not in the current build. This file holds what's decided so far; the card-level list will go in the **Blessings** tab of the Zodiac cards sheet.
+Only a placeholder is in the current build: the floor 1 Blessing event, where each of the 3 choices is 50 gold ([EVENTS.md](EVENTS.md)). This file holds what's decided so far; the card-level list will go in the **Blessings** tab of the Zodiac cards sheet.
 
 - A **Blessing** is an event: a choice between 3 free benefits. Take one or skip.
 - **Player blessing**: a passive for the rest of the run.

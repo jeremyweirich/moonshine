@@ -1,9 +1,9 @@
 import { starterDeck } from "../data/cards";
-import { EVENT_POOL, RECRUIT_FLOORS } from "../data/events";
+import { EVENT_POOL, FIXED_FLOORS, RECRUIT_FLOORS } from "../data/events";
 import { FINAL_FIGHT, FLOOR_FIGHTS, fightDef } from "../data/fights";
 import { FINAL_FLOOR, islandOf, LAST_FLOOR, localFloor } from "../data/islands";
 import { TUNING } from "../data/tuning";
-import { gainCard, openEvent, removeCard, takeOffer, upgradeCard } from "./events";
+import { gainCard, openEvent, removeCard, takeBlessing, takeOffer, upgradeCard } from "./events";
 import { addToHand, endTurn, forceWin, playCard, startFight } from "./fight";
 import { isEquipment, isHero, level } from "./cards";
 import { Rng } from "./rng";
@@ -46,13 +46,17 @@ export function newRun(seed: number, spirit = "ox"): RunState {
   return run;
 }
 
-/** Three distinct events (Recruit forced on floors 1 and 3 of each island) and the floor's fight. */
+/** Three distinct events (fixed on floor 1; Recruit forced on floors 1 and 3 of each island) and the floor's fight. */
 export function makeFloor(run: RunState, floor: number): FloorNode[] {
   if (floor >= FINAL_FLOOR) return [{ kind: "fight", fightId: FINAL_FIGHT.id, done: false }];
   const rng = new Rng(run.rng);
   const recruit = RECRUIT_FLOORS.includes(localFloor(floor));
-  const kinds = rng.shuffle([...EVENT_POOL]).slice(0, recruit ? 2 : 3) as FloorNode["kind"][];
-  if (recruit) kinds.splice(rng.int(kinds.length + 1), 0, "recruit");
+  let kinds: FloorNode["kind"][];
+  if (FIXED_FLOORS[floor]) kinds = rng.shuffle([...FIXED_FLOORS[floor]]);
+  else {
+    kinds = rng.shuffle([...EVENT_POOL]).slice(0, recruit ? 2 : 3);
+    if (recruit) kinds.splice(rng.int(kinds.length + 1), 0, "recruit");
+  }
   run.rng = rng.state;
   return [...kinds.map((kind) => ({ kind, done: false })), { kind: "fight", fightId: FLOOR_FIGHTS[floor - 1].id, done: false }];
 }
@@ -83,6 +87,11 @@ export function closeEvent(prev: RunState): RunState {
 export function eventTake(prev: RunState, offer: number): RunState {
   const run = clone(prev);
   return takeOffer(run, offer) ? run : prev;
+}
+
+export function eventBless(prev: RunState, i: number): RunState {
+  const run = clone(prev);
+  return takeBlessing(run, i) ? run : prev;
 }
 
 export function eventUpgrade(prev: RunState, uid: number): RunState {

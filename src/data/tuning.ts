@@ -44,6 +44,8 @@ export const TUNING = {
     [25, 45, 30],
   ],
 
+  /** Placeholder blessings: each choice is just this much gold. */
+  blessingGold: 50,
   /** Paid upgrades cost step × (paid so far + 1): 20, 40, 60… */
   smithStep: 20,
   /** Paid removals cost base + step × paid so far: 70, 100, 130… */

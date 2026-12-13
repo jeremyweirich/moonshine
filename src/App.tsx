@@ -20,6 +20,7 @@ import {
   debugJump,
   debugSetHp,
   debugWin,
+  eventBless,
   eventRemove,
   eventTake,
   eventUpgrade,
@@ -194,6 +195,7 @@ function Game() {
         <EventPanel
           run={run}
           onTake={(i) => setRun(eventTake(run, i))}
+          onBless={(i) => setRun(eventBless(run, i))}
           onUpgrade={(uid) => setRun(eventUpgrade(run, uid))}
           onRemove={(uid) => setRun(eventRemove(run, uid))}
           onCard={(card) => open({ k: "card", card })}

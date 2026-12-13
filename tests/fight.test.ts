@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import "./fixtures";
 import { TUNING } from "../src/data/tuning";
-import { discardHand, drawCards } from "../src/game/deck";
+import { discardHand, drawCards, fightDeck } from "../src/game/deck";
+import { Rng } from "../src/game/rng";
 import { endTurn, goblinRound, playCard, previewBattle, startFight, validTargets } from "../src/game/fight";
 import type { Arrival, CardInst, FightDef, FightState, PlayTarget } from "../src/game/types";
 
@@ -77,6 +78,27 @@ describe("deck piles", () => {
       expect(s.hand.some((c) => c.id === "ox")).toBe(true);
       expect(s.hand.length + s.draw.length).toBe(12);
     }
+  });
+
+  it("at fight start, heroes are dealt into the top third of the deck; later reshuffles are plain", () => {
+    const rng = new Rng(11);
+    for (let i = 0; i < 40; i++) {
+      const deck = [card("knight"), card("squire"), card("priest"), ...filler(15)];
+      const pile = fightDeck(deck, rng, 4);
+      expect(pile).toHaveLength(18);
+      // Top of the pile is the end of the array: every hero sits in the top 6, and one is in the top 4.
+      expect(pile.slice(-6).filter((c) => ["knight", "squire", "priest"].includes(c.id))).toHaveLength(3);
+      expect(pile.slice(-4).some((c) => ["knight", "squire", "priest"].includes(c.id))).toBe(true);
+    }
+    // More heroes than a third of the deck: the top grows to hold them all.
+    const many = fightDeck([card("knight"), card("squire"), card("priest"), card("ox", true), ...filler(2)], rng, 4);
+    expect(many.slice(-4).every((c) => c.id !== "rummage")).toBe(true);
+    // Drawing from an empty pile reshuffles the discard without the bias.
+    const s = fight([bossAt(9)]);
+    const discard = [...filler(9), card("knight")];
+    const t = { ...s, draw: [], hand: [], discard };
+    drawCards(t, 1);
+    expect(t.draw.length + t.hand.length).toBe(10);
   });
 
   it("unplayable and unaffordable cards have no targets", () => {

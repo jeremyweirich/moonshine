@@ -116,6 +116,8 @@ export interface CardInst {
   on?: number;
   /** In a fight: costs this much less until played. */
   discount?: number;
+  /** In a fight: a card the fight made (The Prankster's gifts); exhausted at the end of the turn. */
+  temp?: boolean;
 }
 
 export interface EnemyDef {
@@ -128,6 +130,45 @@ export interface EnemyDef {
   goblin?: boolean;
   /** Flavor text for the unit details. */
   blurb?: string;
+  /** Rules text for the unit details (bosses and their minions). */
+  ability?: string;
+  /** A zodiac nightmare: the spirit it's the shadow of. */
+  spirit?: string;
+  /** The name on the floor tile, if not `name` (The Parted Lovers). */
+  title?: string;
+  /** Card ids shuffled into your draw pile when the fight starts, and at each reshuffle while it's on the board. */
+  atStart?: string[];
+  onShuffle?: string[];
+  /** Explode X: when its fuse (rounds) runs out, at the end of the enemy phase, it dies and deals X to every hero. */
+  explode?: { n: number; fuse: number };
+  /** The other half of a pair of bosses that bring each other back. */
+  partner?: string;
+}
+
+export type Weather = "rain" | "wind" | "lightning" | "sun" | "fog";
+
+/** What a boss mechanic keeps track of (game/bosses.ts). */
+export interface BossState {
+  /** Attack before gold-held or rage bonuses. */
+  base?: number;
+  /** Times hit. */
+  hits?: number;
+  asleep?: boolean;
+  /** The Midnight Bell's countdown. */
+  count?: number;
+  /** Explode: rounds left on the fuse. */
+  fuse?: number;
+  /** Gold held (The Magpie). */
+  gold?: number;
+  /** Cards held (The Pilferer). */
+  stolen?: CardInst[];
+  shed?: boolean;
+  /** Damage taken this fight (rage). */
+  taken?: number;
+  weather?: Weather;
+  element?: Element;
+  /** The partner died this round and comes back at cleanup. */
+  partnerDown?: boolean;
 }
 
 export interface Arrival {
@@ -177,6 +218,9 @@ export interface Unit {
   goblin?: boolean;
   /** Damage the goblin has taken; gold is paid out per chunk of it. */
   goblinDamage?: number;
+  /** Rounds on the board, counting the round it arrived as 1. */
+  rounds?: number;
+  bs?: BossState;
 }
 
 export type FightStatus = "player" | "won" | "lost";
@@ -233,6 +277,10 @@ export interface FightState {
   uniquePlayed: string[];
   /** Copies waiting for the next card played (Monkey See, Monkey Do). */
   echo: number;
+  /** Your gold outside this fight, for bosses that steal it (The Magpie). */
+  purse: number;
+  /** Card ids of the spirit's pools, for bosses that hand out random cards (The Prankster). */
+  pool: string[];
 }
 
 export interface Watcher {
@@ -312,6 +360,8 @@ export interface FloorNode {
   /** Fights: won. Events: opened at least once. */
   done: boolean;
   fightId?: string;
+  /** Fights: the boss drawn from the island's pool. */
+  bossId?: string;
   /** An event's state, kept when you leave so it can be reopened as it was. */
   event?: EventState;
 }
@@ -353,6 +403,8 @@ export interface RunState {
   nodes: FloorNode[];
   smithPaid: number;
   troughPaid: number;
+  /** Bosses already drawn this run, so a pool doesn't repeat. */
+  bossesMet: string[];
   /** Island rewards: extra actions and draws per turn for the rest of the run. */
   bonusActions: number;
   bonusDraw: number;

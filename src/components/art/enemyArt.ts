@@ -299,9 +299,10 @@ export const ENEMY_ART: Record<string, Art> = {
   shell,
   wisp,
   hound,
-  duskmaw,
-  stormwyrm: wyrm,
-  voideye,
+  // Old island bosses' art, standing in until the new bosses get theirs.
+  hungryGhost: duskmaw,
+  turningWyrm: wyrm,
+  insomnia: voideye,
   calamity,
   goblin,
 };

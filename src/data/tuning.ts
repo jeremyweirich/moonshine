@@ -52,6 +52,29 @@ export const TUNING = {
   troughBase: 70,
   troughStep: 30,
 
+  /** Boss mechanics (docs/ENEMIES.md). Gold, heals and hit damage scale with the island like enemy stats. */
+  bosses: {
+    jadeHeal: 5,
+    giantWakeRound: 3,
+    giantWakeHits: 3,
+    fuseEvery: 2,
+    bellCount: 3,
+    bellMult: 4,
+    tortoiseWard: 2,
+    millstoneCap: 6,
+    lightning: 5,
+    magpieSteal: 10,
+    magpieGoldPerAttack: 20,
+    magpieBonus: 30,
+    rageStep: 5,
+    ghostEvery: 3,
+    ghostShare: 0.25,
+    needlesEvery: 3,
+    mirror: 0.3,
+    parade: ["shell", "brute", "hound", "imp"],
+    weather: ["rain", "wind", "lightning", "sun", "fog"] as const,
+  },
+
   /** Battle step durations in ms at 1x. */
   anim: {
     phase: 320,

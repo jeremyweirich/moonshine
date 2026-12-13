@@ -3,7 +3,7 @@ import { cardDef } from "../data/cards";
 import { enemyDef } from "../data/enemies";
 import { BLESSINGS, eventInfo } from "../data/events";
 import { TUNING } from "../data/tuning";
-import { fightDef } from "../data/fights";
+import { fightDef, withBoss } from "../data/fights";
 import { FINAL_FLOOR, islandOf, ISLANDS, LAST_FLOOR } from "../data/islands";
 import { cardName } from "../game/cards";
 import { canSmith, ownedUnique, promotes, smithPrice, troughPrice } from "../game/events";
@@ -35,7 +35,7 @@ export function FloorScreen({ run, onOpen, onNext }: { run: RunState; onOpen: (i
       <div className={`tiles ${final ? "single" : ""}`}>
         {run.nodes.map((node, i) => {
           if (node.kind === "fight") {
-            const def = fightDef(node.fightId!);
+            const def = withBoss(fightDef(node.fightId!), node.bossId);
             const boss = def.script.map((a) => enemyDef(a.enemyId)).find((e) => e.boss)!;
             return (
               <button key={i} className={`tile fight ${node.done ? "done" : ""}`} disabled={node.done} onClick={() => onOpen(i)}>
@@ -44,7 +44,7 @@ export function FloorScreen({ run, onOpen, onNext }: { run: RunState; onOpen: (i
                   <EnemySprite id={boss.id} still={node.done} />
                 </span>
                 <span className="tile-name">{def.name}</span>
-                <span className="tile-line">Boss: {boss.name}</span>
+                <span className="tile-line">Boss: {boss.title ?? boss.name}</span>
                 {node.done && <span className="tile-done">✓</span>}
               </button>
             );

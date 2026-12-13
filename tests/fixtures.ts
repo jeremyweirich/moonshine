@@ -1,4 +1,5 @@
 import { registerCards } from "../src/data/cards";
+import { registerEnemies } from "../src/data/enemies";
 import type { CardDef } from "../src/game/types";
 
 // Test-only cards: the old placeholder pool, kept so the generic rules (round order, gear, card counters, plain
@@ -66,3 +67,6 @@ export const TEST_CARDS: CardDef[] = [
 ];
 
 registerCards(TEST_CARDS);
+
+// A plain boss with no mechanic (the old Dusk Maw), for tests of the generic fight rules.
+registerEnemies([{ id: "duskmaw", name: "Dusk Maw", attack: 5, hp: 45, boss: true }]);

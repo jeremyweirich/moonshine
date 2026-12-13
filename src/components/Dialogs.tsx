@@ -3,6 +3,7 @@ import { ALL_CARDS, cardDef } from "../data/cards";
 import { enemyDef } from "../data/enemies";
 import { FINAL_FLOOR } from "../data/islands";
 import { abilityText, cardName, isEquipment, isHero } from "../game/cards";
+import { unitTag } from "../game/bosses";
 import { canWear, gearOn, heroSlots, pointsUsed } from "../game/run";
 import type { CardInst, FightState, RunState, Unit } from "../game/types";
 import { EnemySprite, HeroPortrait } from "./art/Portraits";
@@ -46,6 +47,12 @@ export function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void 
         <div className="unit-detail-art">{unit.side === "hero" ? <HeroPortrait id={unit.id} /> : <EnemySprite id={unit.id} />}</div>
         <div>
           {unit.side === "enemy" && enemyDef(unit.id).blurb && <p className="unit-blurb">{enemyDef(unit.id).blurb}</p>}
+          {unit.side === "enemy" && enemyDef(unit.id).ability && <p className="unit-ability">{enemyDef(unit.id).ability}</p>}
+          {unit.side === "enemy" && unitTag(unit) && (
+            <p>
+              Now: <b>{unitTag(unit)}</b>
+            </p>
+          )}
           <p>
             Attack <b>{unit.attack}</b>
             {unit.attacks > 1 && <> × {unit.attacks}</>} · HP <b>{unit.hp}</b>/{unit.maxHp}
@@ -63,7 +70,7 @@ export function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void 
             </p>
           )}
           {unit.poison > 0 && <p>Poison {unit.poison}: loses {unit.poison} HP after the enemy phase, then Poison drops by 1.</p>}
-          {unit.boss && <p>Boss. Kill it to win the fight.</p>}
+          {unit.boss && <p>{enemyDef(unit.id).partner ? "Boss. Kill both Lovers to win the fight." : "Boss. Kill it to win the fight."}</p>}
           {unit.goblin && <p>Treasure goblin. Drops gold as it takes damage, more if killed. Leaves at the end of the round. Doesn't attack.</p>}
           {unit.abilities.map((a, i) => (
             <p key={i}>

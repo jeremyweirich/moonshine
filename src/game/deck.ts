@@ -1,3 +1,4 @@
+import { enemyDef } from "../data/enemies";
 import { isHero, level } from "./cards";
 import { Rng } from "./rng";
 import type { CardInst, FightState } from "./types";
@@ -12,7 +13,9 @@ export function drawCards(s: FightState, n: number): number {
   for (let i = 0; i < n; i++) {
     if (s.draw.length === 0) {
       if (s.discard.length === 0) break;
-      s.draw = rng.shuffle(s.discard);
+      // Bosses on the board may add their cards to every reshuffle (The Prankster, Insomnia).
+      const extra = s.enemies.flatMap((e) => enemyDef(e.id).onShuffle ?? []).map((id) => fightCard(s, id));
+      s.draw = rng.shuffle([...s.discard, ...extra]);
       s.discard = [];
     }
     s.hand.push(s.draw.pop()!);
@@ -22,12 +25,20 @@ export function drawCards(s: FightState, n: number): number {
   return drawn;
 }
 
+/** A card the fight made (bosses' nightmares and gifts). Its uid can't collide with the deck's. */
+export const fightCard = (s: FightState, id: string, temp = false): CardInst => ({ uid: 1_000_000 + s.nextUid++, id, up: false, ...(temp && { temp }) });
+
+/** Shuffles new cards into random places in the draw pile. */
+export function shuffleIn(s: FightState, ids: string[], rng: Rng): void {
+  for (const id of ids) s.draw.splice(rng.int(s.draw.length + 1), 0, fightCard(s, id));
+}
+
 /** End of turn: unplayed cards go to discard (temporary ones to exhaust, Keep ones stay), then limbo goes to discard. */
 export function discardHand(s: FightState): void {
   const kept: CardInst[] = [];
   for (const card of s.hand) {
     const lv = level(card);
-    (lv.keep ? kept : lv.temporary ? s.exhaust : s.discard).push(card);
+    (lv.keep && !card.temp ? kept : lv.temporary || card.temp ? s.exhaust : s.discard).push(card);
   }
   s.hand = kept;
   s.discard.push(...s.limbo);

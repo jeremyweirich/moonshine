@@ -49,7 +49,8 @@ export function CardView({ card, lv, upgraded, dim, className = "", style, onCli
   const name = lv ? (up && def.rarity !== "starter" ? `${def.name}+` : def.name) : cardName(card);
   const hero = l.hero;
   const el = cardElement(def);
-  const text = levelText(def, l);
+  // A card a boss made for this fight only (The Prankster's gifts).
+  const text = (card.temp && !l.temporary ? "Temporary. " : "") + levelText(def, l);
   const vars = { ...style, "--el": el ? ELEMENT_COLOR[el] : "transparent" } as CSSProperties;
   return (
     <div

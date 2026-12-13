@@ -2,6 +2,7 @@ import { cardDef } from "../data/cards";
 import { enemyDef } from "../data/enemies";
 import { TUNING } from "../data/tuning";
 import { abilityName, cardCost, cardName, isEquipment, isHero, level } from "./cards";
+import * as boss from "./bosses";
 import { discardHand, drawCards, drawOpeningHand, fightDeck } from "./deck";
 import { Rng } from "./rng";
 import type { Ability, CardInst, Effect, FightDef, FightEvent, FightState, FightView, Phase, PlayTarget, Step, Unit } from "./types";
@@ -14,7 +15,7 @@ export interface Result {
   steps: Step[];
 }
 
-class Ctx {
+export class Ctx {
   steps: Step[] = [];
   phase: Phase = "player";
   /** Units whose Dawn effects are resolving right now. They can't be triggered again until done, so retriggers can't loop. */
@@ -25,7 +26,13 @@ class Ctx {
   }
 }
 
-const over = (s: FightState) => s.status !== "player";
+export const over = (s: FightState) => s.status !== "player";
+
+/** Who a hit came from, for bosses that care (The Bronze Mirror, The Turning Wyrm). Poison and boss effects have none. */
+export interface DamageSource {
+  unit?: Unit;
+  card?: CardInst;
+}
 const islandIdx = (s: FightState) => s.island - 1;
 
 export function view(s: FightState): FightView {
@@ -58,6 +65,10 @@ export interface FightOptions {
   /** Extra actions and draws per turn (island rewards). */
   bonusActions?: number;
   bonusDraw?: number;
+  /** Gold outside the fight (The Magpie steals from it). */
+  purse?: number;
+  /** Card ids of the spirit's pools (The Prankster hands them out). */
+  pool?: string[];
 }
 
 export function startFight(deck: CardInst[], def: FightDef, rngState: number, opts: FightOptions = {}): Result {
@@ -99,14 +110,17 @@ export function startFight(deck: CardInst[], def: FightDef, rngState: number, op
     watchers: [],
     uniquePlayed: [],
     echo: 0,
+    purse: opts.purse ?? 0,
+    pool: opts.pool ?? [],
   };
   s.rng = rng.state;
+  boss.fightStart(s);
   const ctx = new Ctx(s);
   beginRound(ctx, true);
   return { state: s, steps: ctx.steps };
 }
 
-function makeEnemy(s: FightState, id: string): Unit {
+export function makeEnemy(s: FightState, id: string): Unit {
   const def = enemyDef(id);
   return {
     uid: s.nextUid++,
@@ -172,31 +186,41 @@ function beginRound(ctx: Ctx, opening = false) {
     s.enemies.push(unit);
     if (unit.boss) s.bossArrivedRound = s.round;
     ctx.emit({ t: "arrive", uid: unit.uid });
+    boss.onArrive(ctx, unit);
   }
+  boss.roundStart(ctx);
+  if (over(s)) return;
   s.dawnThisTurn = 0;
   for (const u of [...s.heroes, ...s.enemies]) u.attacked = false;
-  for (const hero of [...s.heroes]) triggerDawn(ctx, hero);
+  if (!boss.dawnBlocked(s)) for (const hero of [...s.heroes]) triggerDawn(ctx, hero, boss.dawnTimes(s));
+  boss.enemyDawn(ctx);
   if (over(s)) return;
-  if (opening) drawOpeningHand(s, s.drawPerTurn);
-  else drawCards(s, s.drawPerTurn);
+  const n = Math.max(0, s.drawPerTurn - boss.drawPenalty(s));
+  if (opening) drawOpeningHand(s, n);
+  else drawCards(s, n);
   s.actions = s.actionsPerTurn;
   ctx.phase = "player";
   ctx.emit({ t: "draw", n: s.hand.length });
+  boss.playerTurnStart(ctx);
 }
 
-/** Step 4, Dusk: with Second Sunrise in play, every hero's Dawn effects trigger, left to right. */
+/** Step 4, Dusk: with Second Sunrise in play, every hero's Dawn effects trigger, left to right. Some bosses act here too. */
 function dusk(ctx: Ctx) {
   const s = ctx.s;
-  if (!s.duskDawn || over(s) || !s.heroes.some((h) => dawnAbilities(h).length)) return;
+  if (over(s)) return;
+  const heroes = s.duskDawn && s.heroes.some((h) => dawnAbilities(h).length);
+  if (!heroes && !boss.duskNeeded(s)) return;
   ctx.phase = "dusk";
   ctx.emit({ t: "phase", phase: "dusk", round: s.round });
-  for (const hero of [...s.heroes]) triggerDawn(ctx, hero);
+  if (heroes) for (const hero of [...s.heroes]) triggerDawn(ctx, hero, boss.dawnTimes(s));
+  if (!over(s)) boss.bossDusk(ctx);
 }
 
-/** Steps 5–6: the hero phase, then the enemy phase, then Poison. Stops as soon as the fight is decided. */
+/** Steps 5–6: the hero phase, then the enemy phase, then Poison and the end-of-enemy-phase bosses. Stops as soon as the fight is decided. */
 function battle(ctx: Ctx) {
   fightPhases(ctx);
   if (!over(ctx.s)) poisonTick(ctx);
+  if (!over(ctx.s)) boss.endEnemyPhase(ctx);
 }
 
 /** At the end of the enemy phase, each poisoned unit loses its Poison in HP (past Ward and Shield), then Poison drops by 1. */
@@ -211,8 +235,23 @@ function poisonTick(ctx: Ctx) {
   }
 }
 
+function enemyPhase(ctx: Ctx) {
+  const s = ctx.s;
+  if (over(s) || !s.enemies.some((e) => e.attack > 0 && !e.goblin)) return;
+  ctx.phase = "enemy";
+  ctx.emit({ t: "phase", phase: "enemy", round: s.round });
+  for (const enemy of [...s.enemies]) {
+    if (over(s)) return;
+    if (s.enemies.includes(enemy)) enemyAttack(ctx, enemy);
+  }
+}
+
+/** The hero phase, then the enemy phase. With Haste (the Thunder Drums), the enemies go first. */
 function fightPhases(ctx: Ctx) {
   const s = ctx.s;
+  const haste = boss.hasted(s);
+  if (haste) enemyPhase(ctx);
+  if (over(s)) return;
   if (s.heroes.length && s.enemies.length) {
     ctx.phase = "hero";
     ctx.emit({ t: "phase", phase: "hero", round: s.round });
@@ -221,15 +260,7 @@ function fightPhases(ctx: Ctx) {
       if (s.heroes.includes(hero)) heroAttack(ctx, hero);
     }
   }
-  if (over(s)) return;
-  if (s.enemies.some((e) => e.attack > 0 && !e.goblin)) {
-    ctx.phase = "enemy";
-    ctx.emit({ t: "phase", phase: "enemy", round: s.round });
-    for (const enemy of [...s.enemies]) {
-      if (over(s)) return;
-      if (s.enemies.includes(enemy)) enemyAttack(ctx, enemy);
-    }
-  }
+  if (!haste) enemyPhase(ctx);
 }
 
 /** Step 7, then the next round begins. */
@@ -246,6 +277,8 @@ function cleanup(ctx: Ctx) {
     u.shield = 0;
     u.chill = Math.floor(u.chill / 2);
   }
+  boss.bossCleanup(ctx);
+  if (over(s)) return;
   s.round++;
   if (s.round > TUNING.roundCap) return lose(ctx, "cap");
   beginRound(ctx);
@@ -255,6 +288,7 @@ export function endTurn(state: FightState): Result {
   const s = structuredClone(state);
   const ctx = new Ctx(s);
   if (over(s)) return { state: s, steps: [] };
+  boss.endPlayerTurn(ctx);
   discardHand(s);
   dusk(ctx);
   battle(ctx);
@@ -277,33 +311,35 @@ function heroAttack(ctx: Ctx, hero: Unit) {
     if (over(s) || !s.heroes.includes(hero)) return;
     // The target may have died to a "when attacking" effect; the hit goes to whoever is in front now.
     const now = s.enemies.includes(target) ? target : s.enemies[0];
-    if (now) damageUnit(ctx, now, power(hero));
+    if (now) damageUnit(ctx, now, power(hero, s), { unit: hero });
   }
 }
 
-/** Attack after Chill. Chill at or above attack means Frozen: it deals nothing. */
-export const power = (u: Unit) => Math.max(0, u.attack - u.chill);
+/** Attack after Chill (doubled in the Fickle Sky's rain). Chill at or above attack means Frozen: it deals nothing. */
+export const power = (u: Unit, s?: FightState) => Math.max(0, u.attack - u.chill * (s ? boss.chillFactor(s) : 1));
 
 function enemyAttack(ctx: Ctx, enemy: Unit) {
   const s = ctx.s;
-  if (enemy.goblin || enemy.attack <= 0) return;
-  if (power(enemy) <= 0) {
+  if (enemy.goblin) return;
+  if (!boss.beforeEnemyAttack(ctx, enemy) || enemy.attack <= 0) return;
+  if (power(enemy, s) <= 0) {
     ctx.emit({ t: "gain", uid: enemy.uid, text: "Frozen" });
     return;
   }
   for (let i = 0; i < enemy.attacks; i++) {
     if (over(s) || !s.enemies.includes(enemy)) return;
-    const target = s.heroes[0];
-    const dmg = power(enemy);
+    const target = boss.enemyTarget(s, enemy);
+    const dmg = power(enemy, s);
     if (target) {
       ctx.emit({ t: "attack", from: enemy.uid, to: target.uid });
-      damageUnit(ctx, target, dmg);
+      damageUnit(ctx, target, dmg, { unit: enemy });
     } else {
       ctx.emit({ t: "attack", from: enemy.uid, to: "player" });
       s.playerHp = Math.max(0, s.playerHp - dmg);
       ctx.emit({ t: "playerHit", amount: dmg });
       if (s.playerHp <= 0) lose(ctx, "hp");
     }
+    if (!over(s)) boss.onEnemyHit(ctx, enemy);
   }
 }
 
@@ -317,8 +353,9 @@ function sharerOf(s: FightState, u: Unit): Unit | undefined {
  * A hit: Ward negates it whole (one stack), else a Yoke sharer takes half (rounded down) as its own hit,
  * then Shield absorbs point for point, then HP. `shared`: this hit is already a shared half, so it isn't shared again.
  */
-function damageUnit(ctx: Ctx, u: Unit, amount: number, shared = false) {
+export function damageUnit(ctx: Ctx, u: Unit, amount: number, src?: DamageSource, shared = false) {
   const s = ctx.s;
+  amount = boss.modifyHit(ctx, u, amount, src);
   if (u.ward > 0 && amount > 0) {
     u.ward--;
     ctx.emit({ t: "hit", uid: u.uid, amount: 0, blocked: 0, warded: true });
@@ -329,12 +366,12 @@ function damageUnit(ctx: Ctx, u: Unit, amount: number, shared = false) {
   amount -= half;
   const blocked = Math.min(u.shield, amount);
   u.shield -= blocked;
-  loseHp(ctx, u, amount - blocked, blocked);
-  if (sharer && half > 0 && !over(s) && s.heroes.includes(sharer)) damageUnit(ctx, sharer, half, true);
+  loseHp(ctx, u, amount - blocked, blocked, src);
+  if (sharer && half > 0 && !over(s) && s.heroes.includes(sharer)) damageUnit(ctx, sharer, half, undefined, true);
 }
 
 /** HP loss that got past Ward and Shield (or ignores them, like Poison). */
-function loseHp(ctx: Ctx, u: Unit, through: number, blocked: number) {
+function loseHp(ctx: Ctx, u: Unit, through: number, blocked: number, src?: DamageSource) {
   const s = ctx.s;
   const taken = Math.min(u.hp, through);
   u.hp -= taken;
@@ -347,6 +384,7 @@ function loseHp(ctx: Ctx, u: Unit, through: number, blocked: number) {
     if (chunks > 0) addGold(ctx, chunks * TUNING.goblin.goldPerChunk[islandIdx(s)], "Goblin", u.uid);
   }
   if (u.hp <= 0) kill(ctx, u);
+  if (!over(s)) boss.afterHit(ctx, u, taken, src);
 }
 
 function addGold(ctx: Ctx, amount: number, label: string, uid?: number) {
@@ -355,7 +393,7 @@ function addGold(ctx: Ctx, amount: number, label: string, uid?: number) {
   ctx.emit({ t: "gold", amount, uid, label });
 }
 
-function kill(ctx: Ctx, u: Unit) {
+export function kill(ctx: Ctx, u: Unit) {
   const s = ctx.s;
   ctx.emit({ t: "death", uid: u.uid });
   if (u.side === "hero") {
@@ -365,7 +403,9 @@ function kill(ctx: Ctx, u: Unit) {
   } else {
     s.enemies = s.enemies.filter((e) => e !== u);
     if (u.goblin) addGold(ctx, TUNING.goblin.killBonus[islandIdx(s)], "Goblin", u.uid);
-    if (u.boss) win(ctx);
+    boss.onEnemyDeath(ctx, u);
+    // Won when the last boss falls (The Parted Lovers are two).
+    if (u.boss && !s.enemies.some((e) => e.boss)) win(ctx);
   }
 }
 
@@ -387,7 +427,7 @@ function win(ctx: Ctx) {
   if (speed > 0) addGold(ctx, speed, "Boss speed bonus");
 }
 
-function lose(ctx: Ctx, reason: "hp" | "cap") {
+export function lose(ctx: Ctx, reason: "hp" | "cap") {
   ctx.s.status = "lost";
   ctx.s.lostReason = reason;
   ctx.emit({ t: "lose" });
@@ -426,7 +466,7 @@ function applyAbility(ctx: Ctx, hero: Unit, ab: Ability) {
       if (targets.length) addShield(ctx, targets, e.n);
       break;
     case "damage":
-      for (const u of targets) if (!over(s)) damageUnit(ctx, u, e.n);
+      for (const u of targets) if (!over(s)) damageUnit(ctx, u, e.n, { unit: hero });
       break;
     case "attack":
       if (!(e.fresh && hero.attacked) && s.heroes.includes(hero)) heroAttack(ctx, hero);
@@ -488,7 +528,7 @@ function afterDawnEffect(ctx: Ctx) {
   }
 }
 
-function buff(ctx: Ctx, units: Unit[], atk: number, hp: number) {
+export function buff(ctx: Ctx, units: Unit[], atk: number, hp: number) {
   for (const u of units) {
     u.attack += atk;
     u.hp += hp;
@@ -503,7 +543,7 @@ function addShield(ctx: Ctx, units: Unit[], n: number) {
 }
 
 /** Heals up to max HP. Overgrowth: half the excess (rounded down) raises max HP only, leaving room for the next heal. */
-function heal(ctx: Ctx, u: Unit, n: number, overgrowth: boolean) {
+export function heal(ctx: Ctx, u: Unit, n: number, overgrowth: boolean) {
   const amount = Math.min(n, u.maxHp - u.hp);
   const grow = overgrowth ? Math.floor((n - amount) / 2) : 0;
   u.hp += amount;
@@ -511,7 +551,7 @@ function heal(ctx: Ctx, u: Unit, n: number, overgrowth: boolean) {
   ctx.emit({ t: "heal", uid: u.uid, amount, grow });
 }
 
-function addStatus(ctx: Ctx, u: Unit, kind: "ward" | "chill" | "poison", n: number) {
+export function addStatus(ctx: Ctx, u: Unit, kind: "ward" | "chill" | "poison", n: number) {
   u[kind] += n;
   ctx.emit({ t: "status", uid: u.uid, kind, n });
 }
@@ -602,6 +642,7 @@ export function playCard(state: FightState, cardUid: number, target: PlayTarget)
     hero.counter++;
     for (const ab of hero.abilities) if (ab.trigger.k === "everyNCards" && hero.counter % ab.trigger.n === 0) applyAbility(ctx, hero, ab);
   }
+  boss.onCardPlayed(ctx);
   return { state: s, steps: ctx.steps };
 }
 
@@ -627,7 +668,7 @@ function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst
   const alive = unit && (s.heroes.includes(unit) || s.enemies.includes(unit));
   switch (e.k) {
     case "damage":
-      if (alive) damageUnit(ctx, unit, e.n);
+      if (alive) damageUnit(ctx, unit, e.n, { card });
       break;
     case "shield":
       if (alive) addShield(ctx, [unit], e.n);
@@ -700,7 +741,7 @@ function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst
       else if (alive && unit.side === "hero") s.watchers.push({ id: s.nextUid++, name: `${cardName(card)}: ${unit.name}`, left: e.n, total: e.n, then: { k: "attack", uid: unit.uid } });
       break;
     case "damagePerDawn":
-      if (alive && s.dawnThisTurn > 0) damageUnit(ctx, unit, e.n * s.dawnThisTurn);
+      if (alive && s.dawnThisTurn > 0) damageUnit(ctx, unit, e.n * s.dawnThisTurn, { card });
       break;
     case "duskDawn":
       s.duskDawn = true;
@@ -722,6 +763,7 @@ export function previewBattle(state: FightState): Preview {
   const p: Preview = { damage: {}, dies: {}, player: 0 };
   if (over(state)) return p;
   const ctx = new Ctx(structuredClone(state));
+  boss.endPlayerTurn(ctx);
   discardHand(ctx.s);
   dusk(ctx);
   battle(ctx);
@@ -742,9 +784,8 @@ export function forceWin(state: FightState): Result {
   const ctx = new Ctx(s);
   if (over(s)) return { state: s, steps: [] };
   s.bossArrivedRound ??= s.round;
-  const boss = s.enemies.find((e) => e.boss);
-  if (boss) damageUnit(ctx, boss, boss.hp + boss.shield);
-  else win(ctx);
+  for (const b of s.enemies.filter((e) => e.boss)) if (!over(s)) kill(ctx, b);
+  if (!over(s)) win(ctx);
   return { state: s, steps: ctx.steps };
 }
 

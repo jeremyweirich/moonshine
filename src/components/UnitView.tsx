@@ -1,3 +1,4 @@
+import { unitTag } from "../game/bosses";
 import type { Unit } from "../game/types";
 import { StatIcon } from "./art/Icons";
 import { EnemySprite, HeroPortrait } from "./art/Portraits";
@@ -43,6 +44,7 @@ export function UnitView({ unit, fx = {}, order, incoming, dies, glow, hover, dr
           <span className="unit-art">{hero ? <HeroPortrait id={unit.id} /> : <EnemySprite id={unit.id} seed={unit.uid} />}</span>
           {hero && <span className="unit-name">{unit.name}</span>}
           {unit.boss && <span className="unit-crown" aria-hidden="true" />}
+          {unitTag(unit) && <span className="unit-tag">{unitTag(unit)}</span>}
           {unit.shield > 0 && (
             <span className="badge shield">
               <StatIcon kind="shield" />

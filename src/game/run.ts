@@ -1,9 +1,10 @@
 import { starterDeck } from "../data/cards";
 import { EVENT_POOL, FIXED_FLOORS, RECRUIT_FLOORS } from "../data/events";
-import { FINAL_FIGHT, FLOOR_FIGHTS, fightDef } from "../data/fights";
+import { BOSS_POOLS } from "../data/enemies";
+import { FINAL_FIGHT, FLOOR_FIGHTS, fightDef, withBoss } from "../data/fights";
 import { FINAL_FLOOR, islandOf, LAST_FLOOR, localFloor } from "../data/islands";
 import { TUNING } from "../data/tuning";
-import { gainCard, openEvent, removeCard, takeBlessing, takeOffer, upgradeCard } from "./events";
+import { gainCard, offerPool, openEvent, removeCard, takeBlessing, takeOffer, upgradeCard } from "./events";
 import { addToHand, endTurn, forceWin, playCard, startFight } from "./fight";
 import { isEquipment, isHero, level } from "./cards";
 import { Rng } from "./rng";
@@ -41,6 +42,7 @@ export function newRun(seed: number, spirit = "ox"): RunState {
     bonusDraw: 0,
     losses: 0,
     screen: "floor",
+    bossesMet: [],
   };
   run.nodes = makeFloor(run, 1);
   return run;
@@ -57,8 +59,19 @@ export function makeFloor(run: RunState, floor: number): FloorNode[] {
     kinds = rng.shuffle([...EVENT_POOL]).slice(0, recruit ? 2 : 3);
     if (recruit) kinds.splice(rng.int(kinds.length + 1), 0, "recruit");
   }
+  const bossId = drawBoss(run, islandFor(floor), rng);
   run.rng = rng.state;
-  return [...kinds.map((kind) => ({ kind, done: false })), { kind: "fight", fightId: FLOOR_FIGHTS[floor - 1].id, done: false }];
+  return [...kinds.map((kind) => ({ kind, done: false })), { kind: "fight", fightId: FLOOR_FIGHTS[floor - 1].id, bossId, done: false }];
+}
+
+/** A boss from the island's pool that this run hasn't met yet (the whole pool again once it's used up). */
+function drawBoss(run: RunState, island: number, rng: Rng): string {
+  const pool = BOSS_POOLS[island - 1];
+  run.bossesMet ??= [];
+  const fresh = pool.filter((id) => !run.bossesMet.includes(id));
+  const id = rng.pick(fresh.length ? fresh : pool);
+  run.bossesMet.push(id);
+  return id;
 }
 
 export const floorCleared = (run: RunState) => run.nodes.every((n) => n.done);
@@ -108,10 +121,13 @@ export function eventRemove(prev: RunState, uid: number): RunState {
 function enterFight(run: RunState, node: number): RunResult {
   run.snapshot = clone({ ...run, snapshot: undefined, fight: undefined });
   run.fightNode = node;
-  const { state, steps } = startFight(run.deck, fightDef(run.nodes[node].fightId!), run.rng, {
+  const n = run.nodes[node];
+  const { state, steps } = startFight(run.deck, withBoss(fightDef(n.fightId!), n.bossId), run.rng, {
     maxHp: run.maxHp,
     bonusActions: run.bonusActions,
     bonusDraw: run.bonusDraw,
+    purse: run.gold,
+    pool: offerPool(run, "standard").map((c) => c.id),
   });
   run.fight = state;
   run.screen = "fight";
@@ -134,7 +150,7 @@ export function collectWin(prev: RunState): RunState {
   const f = run.fight!;
   if (f.status !== "won") return prev;
   run.gold += f.gold;
-  run.goldEarned += f.gold;
+  run.goldEarned += Math.max(0, f.gold);
   const reward = bossReward(run.floor);
   if (reward) {
     run.bonusActions += reward.actions;

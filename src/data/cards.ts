@@ -38,6 +38,8 @@ export const SPIRIT_CARDS: CardDef[] = [
 /** Negative cards. No rarity, no element, no upgrade. */
 export const NIGHTMARES: CardDef[] = [
   { id: "hesitation", name: "Hesitation", category: "nightmare", rarity: "starter", pool: "nightmare", base: { cost: 0, unplayable: true, temporary: true } },
+  // Shuffled in by bosses such as The Wallow: it replaces itself, so what it costs is an action.
+  { id: "lethargy", name: "Lethargy", category: "nightmare", rarity: "starter", pool: "nightmare", base: { cost: 1, exhaust: true, effects: [{ k: "draw", n: 1 }] } },
 ];
 
 export const ALL_CARDS: CardDef[] = [...HEROES, ...SPIRIT_CARDS, ...NIGHTMARES, ...DAWN_POOL];

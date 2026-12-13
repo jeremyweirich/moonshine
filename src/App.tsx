@@ -11,6 +11,7 @@ import { FightScreen, type Pile } from "./components/FightScreen";
 import { useMusic } from "./components/useMusic";
 import { EndScreen, EventPanel, FloorScreen } from "./components/FloorScreen";
 import { FINAL_FLOOR, ISLANDS } from "./data/islands";
+import { MUSIC, type MusicCue, type Track } from "./data/music";
 import { TUNING } from "./data/tuning";
 import { randomSeed } from "./game/rng";
 import {
@@ -88,6 +89,8 @@ function Game() {
   const [anim, setAnim] = useState<{ steps: Step[]; i: number } | null>(null);
   const [speed, setSpeed] = useState(loadSpeed);
   const [music, setMusic] = useState(loadMusic);
+  // A track picked in the music box, playing instead of the screen's own (even with music turned off).
+  const [jukebox, setJukebox] = useState<Track | null>(null);
   const [dialogs, setDialogs] = useState<Dialog[]>([]);
   const [debug, setDebug] = useState(false);
   // Where the island ground meets the hero row in a fight (reported by FightScreen).
@@ -141,7 +144,8 @@ function Game() {
   const theme = ISLANDS[island - 1];
   const sceneHorizon = run.screen === "fight" && horizon !== null ? `${horizon}px` : "66%";
   const fightOver = fight && !anim && fight.status !== "player";
-  useMusic(front ? "title" : run.floor >= FINAL_FLOOR ? "final" : (`island${island}` as "island1"), music);
+  const cue = front ? "title" : run.floor >= FINAL_FLOOR ? "final" : (`island${island}` as MusicCue);
+  useMusic((jukebox ?? MUSIC[cue]).src, music || !!jukebox);
   const toggleMusic = () => {
     setMusic(!music);
     write("music", !music);
@@ -149,7 +153,17 @@ function Game() {
 
   if (front === "title") return <TitleScreen onBegin={() => setFront("select")} />;
   if (front === "select") return <ClassSelect onBegin={startRun} onBack={() => setFront("title")} onLibrary={() => setFront("library")} />;
-  if (front === "library") return <CardLibrary onBack={() => setFront("select")} />;
+  if (front === "library")
+    return (
+      <CardLibrary
+        playing={jukebox}
+        onPlay={setJukebox}
+        onBack={() => {
+          setJukebox(null);
+          setFront("select");
+        }}
+      />
+    );
 
   return (
     <div className={`app island-${island}`}>
@@ -191,7 +205,12 @@ function Game() {
                   cards: [...v.draw].sort((a, b) => a.id.localeCompare(b.id)),
                   note: "Shown in a fixed order, not the draw order.",
                 });
-              else open({ k: "list", title: p === "discard" ? "Discard pile" : "Exhausted", cards: p === "discard" ? v.discard : v.exhaust });
+              else
+                open({
+                  k: "list",
+                  title: p === "discard" ? "Discard pile" : "Exhausted",
+                  cards: p === "discard" ? v.discard : v.exhaust,
+                });
             }}
           />
         ) : run.screen === "end" ? (

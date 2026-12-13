@@ -262,7 +262,7 @@ From top to bottom:
 
 - **Title**: night sky with the twelve masks as faint constellations and "ZODIAC" in stars.
 - **Spirit select**: a parchment 3×4 grid of watercolor masks, with the chosen spirit's name, complexity (1–3 stars) and blurb. Every spirit can be picked and shows its blurb; only Ox can start a run yet (the others' button reads "Coming soon").
-- **Card library** (from spirit select): every package, with its built cards and a dashed slot for each card still to design. Filters for spirit, package, type, rarity and status. Tapping a card shows both levels.
+- **Card library** (from spirit select): every package, with its built cards and a dashed slot for each card still to design. Filters for spirit, package, type, rarity and status. Tapping a card shows both levels. A **Music box** tab lists every track with where it plays and the prompt it was generated from, and can play any of them.
 - **Floor screen**: the floor's 4 nodes as 4 tall parchment tiles in a row (3 events and the fight), each with a painted emblem (the fight shows its boss; a spirit merchant shows its mask), a name and one line of text. Finished nodes get a wax seal, and a won fight is greyed out. Tap one to enter it.
 - **Event screen**: a panel over the floor screen with the event's offers side by side (e.g. 3 cards), a button under each (Buy 50g / Take / Upgrade / Remove / Feed), and a close button.
 - **Island reward**: after the floor 4 and floor 8 bosses, a short banner announces the new action or extra draw.

@@ -2321,6 +2321,60 @@ h3.sub {
   font-family: var(--serif);
 }
 
+.library-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px 0;
+}
+
+.library-tabs button {
+  flex: 1;
+  min-height: 38px;
+  border: 1px solid rgba(243, 230, 200, 0.35);
+  border-radius: 6px;
+  background: rgba(20, 14, 30, 0.35);
+  color: inherit;
+  font-family: var(--serif);
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.library-tabs button.on {
+  background: rgba(243, 230, 200, 0.16);
+  border-color: rgba(243, 230, 200, 0.8);
+}
+
+.track-play,
+.track-copy {
+  border: 1px solid rgba(243, 230, 200, 0.45);
+  background: rgba(20, 14, 30, 0.45);
+  border-radius: 6px;
+  padding: 4px 12px;
+  min-height: 34px;
+  color: inherit;
+  font-family: var(--serif);
+  font-size: 15px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.track-play.on {
+  background: rgba(201, 147, 46, 0.35);
+  border-color: #c9932e;
+}
+
+.track-prompt {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-left: 2px solid rgba(243, 230, 200, 0.35);
+  background: rgba(20, 14, 30, 0.3);
+  font-size: 14px;
+  font-weight: normal;
+  line-height: 1.4;
+  user-select: text;
+}
+
 .library-filters {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

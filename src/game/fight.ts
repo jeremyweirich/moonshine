@@ -122,14 +122,15 @@ export function startFight(deck: CardInst[], def: FightDef, rngState: number, op
 
 export function makeEnemy(s: FightState, id: string): Unit {
   const def = enemyDef(id);
+  const hp = Math.max(1, Math.round(def.hp * s.hpScale * (def.goblin ? 1 : TUNING.enemyHp)));
   return {
     uid: s.nextUid++,
     side: "enemy",
     id,
     name: def.name,
     attack: def.attack > 0 ? Math.max(1, Math.round(def.attack * s.atkScale)) : 0,
-    hp: Math.max(1, Math.round(def.hp * s.hpScale)),
-    maxHp: Math.max(1, Math.round(def.hp * s.hpScale)),
+    hp,
+    maxHp: hp,
     shield: 0,
     ward: 0,
     chill: 0,

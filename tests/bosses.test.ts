@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import "./fixtures";
 import { cardDef, registerCards } from "../src/data/cards";
 import { BOSS_POOLS, enemyDef } from "../src/data/enemies";
+import { TUNING } from "../src/data/tuning";
 import { levelText } from "../src/game/cards";
 import { discardHand, drawCards } from "../src/game/deck";
 import { endTurn, playCard, power, startFight, type FightOptions } from "../src/game/fight";
@@ -43,6 +44,16 @@ const ids = (s: FightState) => s.enemies.map((e) => e.id);
 const allCards = (s: FightState) => [...s.draw, ...s.hand, ...s.discard];
 const count = (s: FightState, id: string) => allCards(s).filter((c) => c.id === id).length;
 const attacksFrom = (steps: Step[], uid: number) => steps.flatMap(({ ev }) => (ev.t === "attack" && ev.from === uid ? [ev.to] : []));
+
+describe("enemy HP", () => {
+  it("every enemy but the goblin gets TUNING.enemyHp times its HP", () => {
+    const s = fight([
+      { round: 1, enemyId: "brute" },
+      { round: 1, enemyId: "goblin" },
+    ]);
+    expect(s.enemies.map((e) => e.maxHp)).toEqual([enemyDef("brute").hp * TUNING.enemyHp, enemyDef("goblin").hp]);
+  });
+});
 
 describe("boss pools", () => {
   it("every pool entry is a boss with rules text, and each island draws a different boss per floor", () => {
@@ -100,16 +111,23 @@ describe("island 1 bosses", () => {
     expect(ids(turn(s).s)).toEqual(["shell", "nightMare"]);
   });
 
-  it("The Pilferer steals a card left in hand for +1 attack, and gives it back when it dies", () => {
-    let s = fight("pilferer");
+  it("The Pilferer sends a Pickpocket ahead and summons more; each steals a card, and killing it gives them back", () => {
+    let s = fight([
+      { round: 1, enemyId: "shell" },
+      { round: 3, enemyId: "pilferer" },
+    ]);
+    expect(ids(s)).toEqual(["shell", "pickpocket"]);
     const loot = card("snort");
     s.hand = [loot];
     s = turn(s).s;
-    expect(s.enemies[0].attack).toBe(4);
-    expect(allCards(s)).not.toContain(loot);
-    s.enemies[0].hp = 1;
-    s = hit(s, "spark");
-    expect(s.status).toBe("won");
+    expect(allCards(s).map((c) => c.uid)).not.toContain(loot.uid);
+    expect(s.enemies[1].bs?.stolen?.map((c) => c.uid)).toEqual([loot.uid]);
+    s = turn(s).s; // round 3: the Pilferer arrives
+    s = turn(s).s; // round 4: its second round, another Pickpocket
+    expect(ids(s)).toEqual(["shell", "pickpocket", "pilferer", "pickpocket"]);
+    s.enemies[1].hp = 1;
+    s = hit(s, "spark", 1);
+    expect(s.status).toBe("player");
     expect(s.discard.map((c) => c.uid)).toContain(loot.uid);
   });
 
@@ -206,16 +224,17 @@ describe("island 2 bosses", () => {
 
   it("The Shedding drops below half once and leaves its debuffs on a Husk in front", () => {
     let s = fight("shedding");
-    Object.assign(s.enemies[0], { hp: 30, chill: 2, poison: 3 });
+    const max = s.enemies[0].maxHp;
+    Object.assign(s.enemies[0], { hp: Math.floor(max / 2) + 5, chill: 2, poison: 3 });
     s = hit(s, "spear");
     expect(ids(s)).toEqual(["husk", "shedding"]);
-    expect(s.enemies[0]).toMatchObject({ hp: 25, chill: 2, poison: 3 });
+    expect(s.enemies[0]).toMatchObject({ hp: Math.floor(max / 2), chill: 2, poison: 3 });
     expect(s.enemies[1]).toMatchObject({ chill: 0, poison: 0 });
   });
 
   it("The Millstone takes at most 6 from a hit and gains +1 attack each round", () => {
     let s = hit(fight("millstone"), "spear");
-    expect(s.enemies[0].hp).toBe(39);
+    expect(s.enemies[0].hp).toBe(s.enemies[0].maxHp - 6);
     s = turn(s).s;
     expect(s.enemies[0].attack).toBe(4);
   });
@@ -284,10 +303,11 @@ describe("island 3 bosses", () => {
   it("The Night Parade marches behind escorts that come back at the right end at half HP", () => {
     let s = fight("nightParade");
     expect(ids(s)).toEqual(["shell", "brute", "hound", "imp", "nightParade"]);
+    const max = s.enemies[3].maxHp;
     s.enemies[3].hp = 1;
     s = hit(s, "spark", 3);
     expect(ids(s)).toEqual(["shell", "brute", "hound", "nightParade", "imp"]);
-    expect(s.enemies[4].maxHp).toBe(2);
+    expect(s.enemies[4].maxHp).toBe(Math.floor(max / 2));
   });
 
   it("Insomnia shuffles in Hesitation and grows with each nightmare left in your hand", () => {

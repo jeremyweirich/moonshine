@@ -192,7 +192,9 @@ describe("round order and abilities", () => {
 
   it("dead units leave and the next attack hits the next one in line", () => {
     const script: Arrival[] = [{ round: 1, enemyId: "imp" }, { round: 1, enemyId: "shell" }, bossAt(9)];
-    let s = placeHeroes(fight(script), card("knight", true), card("knight", true));
+    let s = fight(script);
+    s.enemies[0].hp = 4;
+    s = placeHeroes(s, card("knight", true), card("knight", true));
     const shell = s.enemies[1];
     s = endTurn(s).state;
     expect(s.enemies.map((e) => e.uid)).toEqual([shell.uid]);
@@ -288,6 +290,7 @@ describe("fight script, gold and endings", () => {
   it("killing the boss wins, with the full speed bonus on its arrival round, less a step per extra round", () => {
     const killBoss = (s: FightState) => {
       s = withHand(s, [card("meteor", true), card("meteor", true)]);
+      s = { ...s, enemies: s.enemies.map((e) => (e.boss ? { ...e, hp: 40 } : e)) };
       s = play(s, s.hand[0], { k: "unit", uid: s.enemies.find((e) => e.boss)!.uid });
       return play(s, s.hand[0], { k: "unit", uid: s.enemies.find((e) => e.boss)!.uid });
     };

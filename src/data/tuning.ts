@@ -13,6 +13,8 @@ export const TUNING = {
   /** Enemy stat multipliers per island (the final boss fight counts as island 3). */
   islandAttack: [1, 1.3, 1.55],
   islandHp: [1, 1.6, 2.3],
+  /** Every enemy's HP (not the goblin's) is multiplied by this on top of the island scaling. */
+  enemyHp: 3,
 
   /** Gold for winning a fight. */
   fightGold: [50, 75, 110],
@@ -55,6 +57,7 @@ export const TUNING = {
   /** Boss mechanics (docs/ENEMIES.md). Gold, heals and hit damage scale with the island like enemy stats. */
   bosses: {
     jadeHeal: 5,
+    pickpocketEvery: 2,
     giantWakeRound: 3,
     giantWakeHits: 3,
     fuseEvery: 2,

@@ -24,6 +24,14 @@ const MINIONS: EnemyDef[] = [
   },
   { id: "drummer", name: "Drummer", attack: 2, hp: 14, blurb: "It keeps the storm's time.", ability: "While any Drummer lives, every enemy has Haste (attacks right after Dusk, before your heroes)." },
   { id: "husk", name: "Husk", attack: 0, hp: 1, blurb: "An empty skin, still wearing your curses." },
+  {
+    id: "pickpocket",
+    name: "Pickpocket",
+    attack: 1,
+    hp: 5,
+    blurb: "It's already gone through your pockets twice.",
+    ability: "At the end of each of your turns, it steals a random card left in your hand. Kill it to get its cards back.",
+  },
 ];
 
 const ISLAND_1: EnemyDef[] = [
@@ -76,8 +84,10 @@ const ISLAND_1: EnemyDef[] = [
     hp: 40,
     boss: true,
     spirit: "rat",
+    vanguard: ["pickpocket"],
     blurb: "Small hands, quick feet, and a sack that's always fuller than it should be.",
-    ability: "At the end of each of your turns, it steals a random card left in your hand and gets +1 attack. Stolen cards come back when it dies.",
+    ability:
+      "A Pickpocket comes at the start of the fight, and the Pilferer summons another every 2 rounds. At the end of each of your turns, each Pickpocket steals a random card left in your hand. Kill a Pickpocket to get its cards back.",
   },
   {
     id: "jadePestle",

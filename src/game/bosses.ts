@@ -50,6 +50,9 @@ const moveTo = (ctx: Ctx, list: Unit[], u: Unit, at: number) => {
 /** Start of combat: bosses in the script shuffle their cards into your draw pile, even before they arrive. */
 export function fightStart(s: FightState) {
   const ids = [...new Set(s.script.map((a) => a.enemyId))];
+  // A boss's vanguard comes on round 1, after the first wave's arrivals (so on the right).
+  const vanguard = ids.flatMap((id) => enemyDef(id).vanguard ?? []);
+  s.script.push(...vanguard.map((enemyId) => ({ round: 1, enemyId })));
   const cards = ids.flatMap((id) => enemyDef(id).atStart ?? []);
   if (cards.length) rand(s, (rng) => shuffleIn(s, cards, rng));
 }
@@ -74,9 +77,6 @@ export function onArrive(ctx: Ctx, u: Unit) {
       break;
     case "stalker":
       u.bs = { base: u.attack, taken: 0 };
-      break;
-    case "pilferer":
-      u.bs = { stolen: [] };
       break;
     case "packLeader":
       summon(ctx, "hound");
@@ -108,6 +108,9 @@ export function roundStart(ctx: Ctx) {
     switch (e.id) {
       case "fusewick":
         if (r % B.fuseEvery === 0) summon(ctx, "firecracker");
+        break;
+      case "pilferer":
+        if (r % B.pickpocketEvery === 0) summon(ctx, "pickpocket");
         break;
       case "dozingGiant":
         if (e.bs?.asleep && r >= B.giantWakeRound) wake(ctx, e);
@@ -161,13 +164,12 @@ export function onCardPlayed(ctx: Ctx) {
 /** End of your turn, before the hand is discarded. */
 export function endPlayerTurn(ctx: Ctx) {
   const s = ctx.s;
-  const thief = on(s, "pilferer");
-  if (thief && s.hand.length) {
+  for (const thief of s.enemies.filter((e) => e.id === "pickpocket")) {
+    if (!s.hand.length) break;
     const card = rand(s, (rng) => rng.pick(s.hand));
     s.hand = s.hand.filter((c) => c !== card);
-    (thief.bs ??= { stolen: [] }).stolen = [...(thief.bs.stolen ?? []), card];
+    thief.bs = { ...thief.bs, stolen: [...(thief.bs?.stolen ?? []), card] };
     ctx.emit({ t: "gain", uid: thief.uid, text: "Stole a card" });
-    addAttack(ctx, [thief], 1);
   }
   if (on(s, "insomnia")) {
     const nightmares = s.hand.filter((c) => cardDef(c.id).category === "nightmare").length;

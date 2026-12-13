@@ -139,6 +139,8 @@ export interface EnemyDef {
   /** Card ids shuffled into your draw pile when the fight starts, and at each reshuffle while it's on the board. */
   atStart?: string[];
   onShuffle?: string[];
+  /** Enemies that arrive on round 1 when this boss is in the fight, however late the boss comes. */
+  vanguard?: string[];
   /** Explode X: when its fuse (rounds) runs out, at the end of the enemy phase, it dies and deals X to every hero. */
   explode?: { n: number; fuse: number };
   /** The other half of a pair of bosses that bring each other back. */

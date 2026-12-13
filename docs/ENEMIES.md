@@ -50,9 +50,9 @@ Fights that are easy, that push the player to try something different, or that w
 
 *Small hands, quick feet, and a sack that's always fuller than it should be.*
 
-- At the end of each of your turns, it steals a random card left in your hand. Each stolen card gives it +1 attack.
-- Stolen cards come back to your discard pile when it dies.
-- Rewards emptying your hand, Keep cards and killing it fast. A deck that plays everything it draws barely notices.
+- A **Pickpocket** (low attack, low HP) arrives at the right end of the row at the start of the fight, and the Pilferer summons another every 2 rounds once it's on the board.
+- At the end of each of your turns, each Pickpocket steals a random card left in your hand. Killing a Pickpocket returns its cards to your discard pile.
+- Race the boss or chase the thieves: direct damage on the back row gets your cards back. Rewards emptying your hand and Keep cards; a deck that plays everything it draws barely notices.
 
 ### The Jade Pestle (Rabbit nightmare)
 

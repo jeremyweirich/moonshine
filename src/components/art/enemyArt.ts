@@ -300,6 +300,7 @@ export const ENEMY_ART: Record<string, Art> = {
   wisp,
   hound,
   // Old island bosses' art, standing in until the new bosses get theirs.
+  pickpocket: imp,
   hungryGhost: duskmaw,
   turningWyrm: wyrm,
   insomnia: voideye,

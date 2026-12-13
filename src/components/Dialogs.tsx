@@ -231,6 +231,8 @@ export function Menu({
   run,
   speedLabel,
   onSpeed,
+  music,
+  onMusic,
   onDebug,
   onNewRun,
   onClose,
@@ -238,6 +240,8 @@ export function Menu({
   run: RunState;
   speedLabel: string;
   onSpeed: () => void;
+  music: boolean;
+  onMusic: () => void;
   onDebug: () => void;
   onNewRun: () => void;
   onClose: () => void;
@@ -250,6 +254,7 @@ export function Menu({
       </p>
       <div className="menu-list">
         <button onClick={onSpeed}>Battle speed: {speedLabel}</button>
+        <button onClick={onMusic}>Music: {music ? "on" : "off"}</button>
         <button onClick={onDebug}>Debug panel (`)</button>
         {confirm ? (
           <button className="danger" onClick={onNewRun}>

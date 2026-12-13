@@ -99,4 +99,6 @@ export const TUNING = {
     lose: 300,
   },
   speeds: [1, 2, 4, 0] as const, // 0 = instant
+  /** Background music volume, 0–1. */
+  musicVolume: 0.5,
 };

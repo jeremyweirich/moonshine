@@ -8,6 +8,7 @@ import { ClassSelect } from "./components/ClassSelect";
 import { TitleScreen } from "./components/TitleScreen";
 import { CardList, CardDetail, DebugPanel, DeckDialog, FightOver, GearDialog, Menu, UnitDetail } from "./components/Dialogs";
 import { FightScreen, type Pile } from "./components/FightScreen";
+import { useMusic } from "./components/useMusic";
 import { EndScreen, EventPanel, FloorScreen } from "./components/FloorScreen";
 import { FINAL_FLOOR, ISLANDS } from "./data/islands";
 import { TUNING } from "./data/tuning";
@@ -64,6 +65,9 @@ function loadSpeed(): number {
 
 const speedLabel = (s: number) => (s ? `${s}x` : "instant");
 
+/** Music is on unless the player turned it off. */
+const loadMusic = () => read("music") !== false;
+
 /** `?art` shows the art reference sheet instead of the game. */
 const ART_SHEET = new URLSearchParams(location.search).has("art");
 
@@ -83,6 +87,7 @@ function Game() {
   const [run, setRun] = useState<RunState>(() => newRun(pendingSeed ?? 1));
   const [anim, setAnim] = useState<{ steps: Step[]; i: number } | null>(null);
   const [speed, setSpeed] = useState(loadSpeed);
+  const [music, setMusic] = useState(loadMusic);
   const [dialogs, setDialogs] = useState<Dialog[]>([]);
   const [debug, setDebug] = useState(false);
   // Where the island ground meets the hero row in a fight (reported by FightScreen).
@@ -136,6 +141,11 @@ function Game() {
   const theme = ISLANDS[island - 1];
   const sceneHorizon = run.screen === "fight" && horizon !== null ? `${horizon}px` : "66%";
   const fightOver = fight && !anim && fight.status !== "player";
+  useMusic(front ? "title" : run.floor >= FINAL_FLOOR ? "final" : (`island${island}` as "island1"), music);
+  const toggleMusic = () => {
+    setMusic(!music);
+    write("music", !music);
+  };
 
   if (front === "title") return <TitleScreen onBegin={() => setFront("select")} />;
   if (front === "select") return <ClassSelect onBegin={startRun} onBack={() => setFront("title")} onLibrary={() => setFront("library")} />;
@@ -233,6 +243,8 @@ function Game() {
             run={run}
             speedLabel={speedLabel(speed)}
             onSpeed={cycleSpeed}
+            music={music}
+            onMusic={toggleMusic}
             onDebug={() => {
               setDebug(true);
               closeTop();

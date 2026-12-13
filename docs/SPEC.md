@@ -8,6 +8,7 @@ This folder is the source of truth for the game's design. Where it disagrees wit
 |---|---|
 | `SPEC.md` (this file) | Rules, run structure, fights, heroes, enemies, card rules, the starter deck, screens, art direction |
 | [`MECHANICS.md`](MECHANICS.md) | Spirits (classes), packages, signatures, elements, card keywords, coverage |
+| [`ENEMIES.md`](ENEMIES.md) | Boss pools for each island, zodiac nightmares, enemy keywords |
 | [`EVENTS.md`](EVENTS.md) | Every event and merchant, spirit merchants, the penguin chain |
 | [`BLESSINGS.md`](BLESSINGS.md) | Blessings (stub) |
 | [`IMPLEMENTATION.md`](IMPLEMENTATION.md) | Stack, code layout, names in code, how art is built, dev tools, tests |
@@ -136,7 +137,7 @@ Stats: cost, attack, HP, number of attacks (usually 1), equipment slots, rarity,
 
 ## 6. Enemies
 
-Stats: attack, HP, number of attacks, and whether it's a boss or a goblin, plus a line of flavor. The aim is around 5 regular types (small and fast, big and slow, tanky, multi-attack…), one boss per island, a final boss and the treasure goblin. Enemy stats scale up with the island, and with the floor within an island. Later fights will need enemy abilities (summons tanky allies, gains attack when allies die, hits the 3 leftmost heroes, hits random heroes, sweep attacks, poisons heroes).
+Stats: attack, HP, number of attacks, and whether it's a boss or a goblin, plus a line of flavor. The aim is around 5 regular types (small and fast, big and slow, tanky, multi-attack…), a pool of bosses for each island, a final boss and the treasure goblin. Enemy stats scale up with the island, and with the floor within an island. The boss pools, zodiac nightmares and enemy keywords (Summon, Haste, Explode, Steal) are in [ENEMIES.md](ENEMIES.md). Regular enemies will need abilities too (summons tanky allies, gains attack when allies die, hits the 3 leftmost heroes, hits random heroes, sweep attacks, poisons heroes).
 
 Current roster (placeholder numbers):
 
@@ -187,6 +188,7 @@ Card types: **Hero**, **Equipment**, **Action** and **Nightmare**.
 **Nightmares** are negative cards: they take up space in your deck and your hand and do nothing good. They have no rarity and can't be upgraded. Removing them is the main reason to visit the removal merchant early, and some packages turn them into something useful (Tricks turns nightmares into Trick cards).
 
 - **Hesitation**: Unplayable. Temporary. Two are in every starter deck. (This was the Prank; nothing else about it changed.)
+- **Lethargy**: costs 1 action. Draw a card. Exhaust. Unlike Hesitation it can be played, and it replaces itself, so what it really costs is an action. Bosses such as The Wallow shuffle it into your deck ([ENEMIES.md](ENEMIES.md)).
 - More nightmares can come later, from enemies, events or Bloodprice-style costs.
 
 **Card keywords:**
@@ -281,4 +283,4 @@ The look is "round 4": IM Fell English type, parchment panels with ink borders, 
 
 ## 12. Later (cut from the current build)
 
-Playable spirits other than Ox · signature cards and the remaining packages · path forks on islands 2–3 (the first and third floors of islands 2 and 3 offer a choice of two paths, such as blacksmith vs card shop) · Monkey's transform merchant · Blessings (beyond the floor 1 placeholder) · a free-promotion event, selling heroes, and per-island recruit variants · recruit rerolls · chest variants (reroll, yes/no) · act- and island-specific events beyond the penguin chain · unique encounters that replace your own spirit's merchant · a final gold sink before the last boss · scoring · more nightmare cards · enemy abilities · saving a run in progress.
+Playable spirits other than Ox · signature cards and the remaining packages · path forks on islands 2–3 (the first and third floors of islands 2 and 3 offer a choice of two paths, such as blacksmith vs card shop) · Monkey's transform merchant · Blessings (beyond the floor 1 placeholder) · a free-promotion event, selling heroes, and per-island recruit variants · recruit rerolls · chest variants (reroll, yes/no) · act- and island-specific events beyond the penguin chain · unique encounters that replace your own spirit's merchant · a final gold sink before the last boss · scoring · more nightmare cards · enemy abilities (the boss pools in ENEMIES.md are designed, not built) · saving a run in progress.

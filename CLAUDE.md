@@ -17,7 +17,7 @@ Zodiac, a roguelike deckbuilding autobattler. Design: `docs/` (below). Implement
 
 # Design source of truth
 
-- **`docs/`**: `SPEC.md` (rules, run, fights, heroes, enemies, card rules, starter deck, screens, art direction), `MECHANICS.md` (spirits, packages, signatures, keywords, elements), `EVENTS.md`, `BLESSINGS.md`, and `art/` (round 4 handoff, Midjourney plan).
+- **`docs/`**: `SPEC.md` (rules, run, fights, heroes, enemies, card rules, starter deck, screens, art direction), `MECHANICS.md` (spirits, packages, signatures, keywords, elements), `ENEMIES.md` (boss pools, enemy keywords), `EVENTS.md`, `BLESSINGS.md`, and `art/` (round 4 handoff, Midjourney plan).
 - **Zodiac cards** (Google Sheet, Drive "Zodiac" folder): every card. You can read it, not edit it. Card data lives only there; don't copy card lists into `docs/`.
 - The docs and the sheet are newer than the code. Before design work (cards, enemies, fights, events, rules), re-read the relevant docs and sheet rows and treat differences from the code as changes to build.
 - Don't keep open questions or assumptions in the docs. Ask them in the conversation or the PR, and write only the settled answer into the docs.

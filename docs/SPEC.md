@@ -1,70 +1,284 @@
-# Zodiac: implementation notes
+# Zodiac design spec
 
 A roguelike deckbuilding autobattler. Zodiac spirits, pulled from the stars by a calamity, fight nightmares to get back to the sky.
 
-## 0. Where the design lives
+This folder is the source of truth for the game's design. Where it disagrees with the code, the docs win and the code gets updated.
 
-The game design is in Google Drive, in the **Zodiac** folder, and it's newer than anything here. When it disagrees with the code, the Drive copy wins.
+| File | What's in it |
+|---|---|
+| `SPEC.md` (this file) | Rules, run structure, fights, heroes, enemies, card rules, the starter deck, screens, art direction |
+| [`MECHANICS.md`](MECHANICS.md) | Spirits (classes), packages, signatures, elements, card keywords, coverage |
+| [`EVENTS.md`](EVENTS.md) | Every event and merchant, spirit merchants, the penguin chain |
+| [`BLESSINGS.md`](BLESSINGS.md) | Blessings (stub) |
+| [`IMPLEMENTATION.md`](IMPLEMENTATION.md) | Stack, code layout, names in code, how art is built, dev tools, tests |
+| [`art/`](art/) | Round 4 art direction handoff and the Midjourney asset plan |
 
-- **[Zodiac design](https://docs.google.com/document/d/1ZBqd2Z9oDnNoD-dNNDfTav_1c_oc2Da_HLAmMfwBBEo/edit)** (Google Doc): rules, run structure, fights, heroes, enemies, events, screens, art direction.- **[Zodiac cards](https://docs.google.com/spreadsheets/d/144ymUdw61B8EogbuxEqnJrLDX9OjSGVw6dUj4Q81kWk/edit)** (Google Sheet): the Cards tab (every card), Enemies (fight scripts by floor), and Reference (packages, classes, signatures, elements, coverage).
-- **Zodiac design questions** (Google Doc, same folder): Claude's open questions and assumptions. Claude owns this doc and may trash and recreate it, so find it by title in the folder rather than by id. The user answers inline.
+Card-by-card data (names, costs, stats, abilities, status) lives in the **Zodiac cards** Google Sheet in the Drive "Zodiac" folder, not here. These docs hold only the rules the sheet relies on.
 
-Claude can read the design doc and the sheet but can't edit them. Design changes go: the user edits Drive, then Claude syncs the code. Anything Claude has to guess goes into the questions doc, not into the design doc or this file.
+**Current build:** a bare-bones, fully playable run for testing game feel. There's no story yet. The battle has to *read* well, and its pacing has to be easy to tune. Every number lives in data, so a balance change is a one-line edit.
 
-This file keeps only what's about the code.
+Played mostly on a phone: portrait, about 390×844, touch only. On desktop the same layout sits in a centered column. Nothing is hover-only: anything shown on hover can also be reached by a tap.
 
-## 1. Stack and repo
+## 1. Glossary (one name per thing)
 
-Match `jeremyweirich/spider` (and `muster`):
+- **Run**: one attempt, from the start to the final boss.
+- **Island**: one of 3 acts. ("Act" means the same thing.)
+- **Floor**: 4 per island, 12 in total. ("Level" means the same thing.)
+- **Node**: one thing to do on a floor. Each floor has 3 events and 1 fight.
+- **Round**: one player turn, followed by one automatic battle phase.
+- **Hero**: a unit card that's placed on the board. **Enemy**: a unit on the enemy side. **Minion**: any unit on the board. **Ally**: a friendly minion. A temporary minion created by a card effect is a minion but not a hero.
+- **Action card**: a card that isn't a hero, equipment or nightmare. (The code calls these "standard" cards, because "actions" is also the per-turn resource.)
+- **Nightmare card**: a negative card that clogs your deck (§7). Hesitation is the first one. (Enemies are nightmares in the story; "nightmare" on its own in card text means the card type.)
+- **Spirit** (also called a class): the zodiac animal you play as. **Package** (also called a mechanic): a theme like Dawn or Poison, with its own 20-card pool. See [MECHANICS.md](MECHANICS.md).
+- **Merchant**: an event that sells a service or cards. Some merchants are spirits ([EVENTS.md](EVENTS.md)).
 
-- TypeScript, React 19, Vite, Vitest, same versions as spider. No other runtime dependencies.
-- `vite.config.ts` with `base: "./"` so it works under the Pages subpath.
-- GitHub Pages via `.github/workflows/pages.yml` copied from spider (every push to `main` runs `npm test`, `npm run build` and deploys).
-- Scripts: `dev`, `build` (`tsc --noEmit && vite build`), `preview`, `typecheck`, `test`.
-- Layout:
-  - `src/game/`: pure TypeScript rules, no React (deck, fight, run, events). Fully testable.
-  - `src/data/`: cards, heroes, enemies, fights, islands, events, `tuning.ts` (all magic numbers).
-  - `src/components/`: React UI that only draws state and dispatches actions.
-  - `tests/`: Vitest tests for the rules.
-- Seeded RNG (mulberry32, like `muster/src/sim/rng.ts`). The seed is shown on screen and can be set via `?seed=123`, so runs are reproducible. A `?seed=` applies to the first run started from the page.
-- DOM + CSS for rendering (cards are DOM elements; animations are CSS transitions driven by an event queue). No canvas.
-- Portrait, phone-first: ~390×844 with touch input; on desktop the same layout sits in a centered column (max width ~480px). No hover-only interactions.
+## 2. Run structure
 
-## 2. Names in code
+1. Title screen, then spirit select (12 spirits; only Ox is playable so far).
+2. Island 1 (Sunset Isle): floors 1–4. Beating the floor 4 boss gives **+1 action per turn** for the rest of the run.
+3. Island 2 (Cloud Isle): floors 5–8. Beating the floor 8 boss gives **+1 card drawn per turn** for the rest of the run.
+4. Island 3 (Astral Isle): floors 9–12.
+5. Final boss fight.
+6. End screen: fights lost, gold earned, final deck, seed.
 
-- Action cards are `category: "standard"`, because "actions" is also the per-turn resource.
-- Heroes are "minions" in the design docs; packages are "mechanics" in code.
-- Card text is generated from effects in `src/game/cards.ts`. Effect vocabulary: `damage(n)`, `shield(n)`, `buff(atk, hp)`, `attackNow`, `draw(n)`, `gainAction(n)`, `equip(atk, hp)`, `grant(ability)`, `flurry`, `triggerDawn`, `afterDawn(n, then)`, `damagePerDawn(n)`, `duskDawn`. Ability triggers: `dawn`, `dawnEffect`, `onAttack`, `everyNCards(n)`, `passive`.
-- Pools: `SPIRIT_MECHANICS`, `POOL_SHAPE`, `SIGNATURE_SHAPE` and `MECHANIC_ELEMENT` in `src/data/mechanics.ts`; each built pool in `src/data/pools/` (only `dawn.ts` so far). Signature cards use the signature name as their pool id (e.g. `pool: "yoke"`). `cardElement` in `src/game/cards.ts` resolves a card's element.
-- Starter cards and the placeholder pool (Knight, Squire, Priest, Sword, Shield and about 10 plain standard cards) are in `src/data/cards.ts` and `src/data/heroes.ts`. The placeholder pool stands in for packages that aren't built yet, so every spirit is offered it alongside its built pools; retire it as real pools land.
-- Hero stat words low/med/high mean 2/5/10, written out as numbers in the pool files.
-- Fight scripts: `FLOOR_FIGHTS` (indexed by floor − 1) and `FINAL_FIGHT` in `src/data/fights.ts`.
+- Each floor shows 4 nodes, 3 events and 1 fight, done in any order. The fight is mandatory.
+- Every event must be opened, but an opened event can be closed without taking anything, and then it counts as done. Events can be left and reopened any number of times until you leave the floor (for example: upgrade a card, win the fight, come back with the gold and buy more). A reopened event keeps its offers and remembers what was already taken, bought or used.
+- The floor is cleared when the fight is won and all 3 events have been opened.
+- Events on a floor never repeat.
+- Islands differ in their numbers (enemy stats, gold, shop rarity) and in their look (§11).
+- The player has HP (§4.6). Losing a fight never ends the run: the game goes back to just before that fight, and the player tries again.
 
-## 3. Rules engine
+## 3. Deck and turn rules
 
-- Rules actions clone the state and return `{ state, steps }`; each step carries a view snapshot that the UI plays back.
-- On a lost fight the run is restored to the snapshot taken just before it (deck, gold, HP, RNG state).
-- The damage preview runs Dusk and the battle phase on a copy of the state.
-- Battle durations and the speed setting (1x / 2x / 4x / instant, in localStorage) live in `tuning.ts`.
+- **Actions**: 3 per turn (4 after the island 1 boss). Most cards cost 1. There's no mana: actions are the only resource.
+- **Draw**: 4 cards at the start of each turn (5 after the island 2 boss). No hand limit.
+- **Piles**: draw, hand, limbo, discard and exhaust.
+  - A played card goes to **limbo**, where it can't be redrawn or replayed this turn.
+  - At the end of the turn, unplayed cards in hand go to the discard pile (Temporary cards are exhausted instead, and Keep cards stay in hand). Then limbo goes to the discard pile.
+  - Drawing from an empty draw pile shuffles the discard pile into it. Limbo isn't shuffled in.
+  - Exhausted cards are out until the end of the fight. All piles go back into one deck at the start of each fight.
+- **Hero cards** don't go to limbo; they go on the board (§4.2). When a hero dies or is replaced, it's exhausted for the rest of that fight and is back in the deck next fight.
+- The **opening hand** of each fight has at least one hero card.
+- **Targeting**: a card targets nothing, one enemy, one ally, or one unit on either side; never more than one. Effects that make a hero attack use its normal target, the leftmost enemy.
+- **Upgrades**: every card has a base and an upgraded version, and can be upgraded only once. Upgrading a hero is called **promotion** (§5).
 
-## 4. Art implementation
+## 4. Fights
 
-- Fonts: IM Fell English has only old-style figures, so digits come from a lining serif (a digits-only `@font-face`); numbers in card text and badges use a bold sans.
-- Enemies, hero portraits and event emblems are shape lists painted by `src/components/art/paint.ts`; filters are shared from `ArtDefs`. Enemy art is in `enemyArt.ts` (an enemy without art gets a plain shadow), hero portraits in `heroArt.ts` (a hooded figure for heroes not drawn yet). Enemy flavor text is `blurb` in `src/data/enemies.ts`.
-- A starting hero whose card id is a spirit uses its `BeastMask` (data in `src/data/beasts.ts`).
-- Islands are `IslandScene`; in a fight the island's ground lines up with the hero row.
-- The title and spirit select follow the round 4 art direction (`docs/art/round4/`). Both are laid out against the real screen with 390×844 as the reference: on the title the sky and earth span the whole width, the bands keep their 6:3:1 share of the height, and the masks and word sit in a centered column; on the select screen the parchment fills the screen, and the grid's rows share whatever height the detail panel leaves. Safe-area insets are respected.
-- Card library logic is in `src/game/library.ts`.
-- `?art` shows every island, card, enemy, hero portrait, event emblem and icon on one page.
+### 4.1 Board
 
-## 5. Dev tools
+- Two rows: enemies on top, heroes below. "Left" means screen left, and the leftmost unit on each side is the front line.
+- Up to 4 heroes. No cap on enemies: a crowded enemy row shrinks its units to fit the screen, down to a minimum size, and then scrolls sideways.
 
-A debug panel (toggle with `` ` ``): add gold, add any card, set HP, win current fight, jump to floor N, show seed. Card, enemy and fight data reload with Vite HMR.
+### 4.2 Playing heroes
 
-## 6. Tests
+- The first hero goes in the middle. Each later hero goes into any gap: at either end, or between two heroes. The row stays centered.
+- With 4 heroes on the board, playing another one means picking one to replace. The replaced hero is exhausted.
+- Buffs last for the rest of the fight, and so does damage. Everything resets after the fight.
+- Equipment attached to a hero leaves with it. When a hero dies or is replaced, equipment played on it during the fight goes to the discard pile. Equipment it wore into the fight (§7) leaves with the hero.
 
-Card elements (elemental pools set them, every built card but Prank has one, all five are present), deck piles (limbo, shuffle on empty, temp cards exhaust, Keep), hero insertion/replacement, round order and targeting, Dawn timing, every Dawn pool card (retriggers, echoes, the loop guard, watchers, Dusk before the hero phase, X cost), pool shape and the spirit/mechanic table, offers from the spirit's pools, unique cards, Knight's bonus on its attack, Priest's card counter, worn equipment within slots (1/2 by promotion) and unlimited equipment in a fight, a duplicate hero promotes, goblin entering on the right and leaving after one round, boss win and speed bonus, loss and round cap restore the pre-fight snapshot, damage preview matches the real battle phase, goblin gold, service price scaling (free uses don't raise the price), seeded runs reproduce exactly.
+### 4.3 Round order
 
-## 7. Deferred engineering work
+1. **Arrivals**: this round's scripted enemies join the right end of the enemy row.
+2. **Dawn** (start of turn): Dawn effects trigger, heroes left to right (§5).
+3. **Player turn**: draw, get actions, play cards, then tap End Turn.
+4. **Dusk**: nothing happens here unless something says so (e.g. Second Sunrise makes Dawn effects trigger again, heroes left to right). Dusk comes after End Turn and before the hero phase, so Dusk buffs count for this round's attacks.
+5. **Hero phase**: heroes attack one at a time, left to right, each at the leftmost enemy. A hero with N attacks attacks N times in a row.
+6. **Enemy phase**: enemies attack left to right, each at the leftmost hero. With no heroes on the board, they hit the player instead.
+7. **Cleanup**: dead units are removed and the rows close up to the left. A treasure goblin that's still alive leaves. Shield expires (it lasts until the end of the enemy phase). Ward doesn't expire.
 
-None right now.
+### 4.4 Damage order
+
+A hit on a hero (or an enemy) is checked against, in order: **Ward** (negates the whole hit and loses one stack), then **Shield** (absorbs damage point for point), then HP. A hit fully negated by Ward never reaches Shield.
+
+### 4.5 Fight script
+
+- Each fight is a script: which enemies arrive on which round, ending with a boss. The boss arrives after 4–8 rounds, later on later islands. Each floor has its own fight.
+- **Win**: the boss dies. Any other enemies still on the board flee.
+- **Lose**: the player's HP hits 0, or a hidden round cap is reached (20 rounds). Fights are tuned so the boss or the player is dead by about round 10. The cap is a safety net, not a mechanic, so it isn't shown.
+- **On a loss**, the run goes back exactly to just before the fight: deck, gold, HP and random state. A "Fight lost: retry" screen starts the fight again, with no penalty. Because the random state goes back too, the draws come out the same unless the player plays differently. Losses are counted and shown on the end screen.
+- The boss speed bonus (§4.6) is the real clock.
+
+### 4.6 Gold from fights
+
+- Base gold per fight, by island: about the price of a common, uncommon or rare card.
+- **Boss speed bonus**: the full bonus if the boss dies on the round it arrives, minus a fixed amount for each extra round, never below 0.
+- **Treasure goblins**: in 2 of the 4 fights on each island, a goblin arrives 3/4 of the way to the boss round. It stays for **one round only**. It has very high HP, gives gold for every X damage it takes, and gives a big bonus if killed. It enters on the right like any other arrival and can be targeted and hit while other enemies are alive. It doesn't attack. If it's still alive at cleanup, it leaves.
+- Gold pops off as it's earned; that's part of the feel.
+
+### 4.7 Player HP
+
+- 20 HP, full at the start of every fight. It only matters within a fight, since a loss goes back to before the fight.
+- Enemy attacks hit the player only when there's no hero to hit. A killed hero's extra damage doesn't carry over to the player.
+- The Bulwark and Bloodprice packages are the only ways the player chooses to take damage ([MECHANICS.md](MECHANICS.md)).
+
+## 5. Heroes
+
+Stats: cost, attack, HP, number of attacks (usually 1), equipment slots, rarity, and an optional ability.
+
+- In the design tables, **low / med / high** stats mean **2 / 5 / 10**, for attack and HP alike. Promotion adds +1 attack and +2 HP unless the sheet says otherwise.
+- **Promotion**: every hero has a default and a promoted version. You can't have two copies of the same hero, so getting a second copy promotes the one you have. Recruit doesn't offer heroes you already have promoted, so a duplicate is rare. The blacksmith doesn't promote heroes.
+- **Equipment slots**: 1, or 2 when promoted. These are the equipment points a hero can wear out of combat (§7).
+- Recruited heroes always start unpromoted.
+- Each spirit's starting hero is its zodiac animal, and it's always promoted. Ox's is in the sheet's Starter rows (Yoke and Dawn).
+- There are no neutral heroes. Every hero comes from a package or a signature.
+
+**Hero ability keywords:**
+
+- **Dawn**: triggers at the start of each player turn (§4.3 step 2), and whenever a card triggers it. A hero played this turn hasn't been through a start of turn yet, so its Dawn first triggers next turn.
+  - Each time one Dawn ability resolves is **one Dawn effect**. Cards count these ("after 4 Dawn effects", "for each Dawn effect this turn"). A hero's Dawn effects include the ones it got from equipment and blessings.
+  - "Dawn effects this turn" are counted from the start of the round, so they include the start-of-turn ones.
+  - Loop guard: while a hero's Dawn effects are resolving, they can't be triggered again. Two promoted Crow Conductors side by side trigger each other once, not forever.
+- **After each Dawn effect** (written "Dawn effect:" or "Each Dawn trigger:" in the sheet): triggers after any of your Dawn effects resolves.
+- **Flurry**: attacks twice each hero phase.
+- **When attacking**: triggers each time the hero attacks, before the damage lands, so a bonus counts toward that hit.
+- **Every N cards played** (written "Cards X" in the sheet): counts every card the player plays while this hero (or this equipment's wearer) is on the board. The count carries over between turns and starts at 0 when the hero enters or the equipment is attached.
+- **Yoke**: an ability that names a neighbor ("the ally to the left / right"). Left and right are relative to the hero that has the ability. Yoke equipment gives its wearer a Yoke ability. See [MECHANICS.md](MECHANICS.md).
+
+## 6. Enemies
+
+Stats: attack, HP, number of attacks, and whether it's a boss or a goblin, plus a line of flavor. The aim is around 5 regular types (small and fast, big and slow, tanky, multi-attack…), one boss per island, a final boss and the treasure goblin. Enemy stats scale up with the island, and with the floor within an island. Later fights will need enemy abilities (summons tanky allies, gains attack when allies die, hits the 3 leftmost heroes, hits random heroes, sweep attacks, poisons heroes).
+
+Current roster (placeholder numbers):
+
+| Enemy | Atk / HP | Attacks | Role | Flavor |
+|---|---|---|---|---|
+| Imp | 1 / 4 | 2 | small, fast | A giggle in the dark that bites twice. |
+| Brute | 5 / 14 | 1 | big, slow | The weight on your chest at 3 a.m. |
+| Shellback | 1 / 20 | 1 | tanky | A dread that hides and will not leave. |
+| Wisp | 1 / 5 | 3 | multi-attack | A cold flicker that lands three small cuts. |
+| Hound | 3 / 8 | 1 | plain | The thing that chases you in dreams. |
+| Dusk Maw | 5 / 45 | 1 | boss, island 1 | It swallowed the sun, and it is still hungry. |
+| Storm Wyrm | 4 / 40 | 2 | boss, island 2 | A thunderhead with teeth, coiled through the clouds. |
+| Void Eye | 7 / 55 | 1 | boss, island 3 | It watches from between the stars. |
+| The Calamity | 6 / 80 | 2 | final boss | The eclipse that tore the spirits from the sky. |
+| Treasure Goblin | 0 / 70 | 0 | goblin | Not a nightmare, exactly. Just greedy. |
+
+Current fight scripts, until the sheet's Enemies tab is filled in ("R2: 2 imps" means two imps arrive on round 2; G marks a fight with a goblin):
+
+| Floor | Fight | Script |
+|---|---|---|
+| 1 | Ambush at dusk | R1 imp · R2 hound · R3 2 imps · R4 Dusk Maw |
+| 2 | Long shadows (G) | R1 hound · R2 imp · R3 shellback · R4 wisp · R5 Dusk Maw |
+| 3 | Red horizon | R1 2 imps · R2 brute · R4 hound · R5 Dusk Maw |
+| 4 | The Maw (G) | R1 hound · R2 wisp · R3 brute · R5 2 imps · R6 Dusk Maw |
+| 5 | Cloudbank | R1 2 imps · R2 hound · R3 wisp · R5 Storm Wyrm |
+| 6 | Thunderhead (G) | R1 hound · R2 shellback · R3 imp · R4 brute · R6 Storm Wyrm |
+| 7 | Hailstorm | R1 wisp · R2 wisp · R3 brute · R5 hound, imp · R6 Storm Wyrm |
+| 8 | Eye of the storm (G) | R1 hound, imp · R2 shellback · R3 brute · R5 2 wisps · R7 Storm Wyrm |
+| 9 | Starfall | R1 hound · R2 2 imps · R3 brute · R5 wisp · R6 Void Eye |
+| 10 | Dark between stars (G) | R1 shellback · R2 hound · R3 wisp · R4 brute · R6 2 imps · R7 Void Eye |
+| 11 | Constellation | R1 imp, hound · R2 brute · R4 2 wisps · R5 shellback · R7 Void Eye |
+| 12 | The Void Eye (G) | R1 2 hounds · R2 brute · R3 wisp · R5 brute · R6 2 imps · R8 Void Eye |
+| Final | The Calamity | R1 hound, imp · R2 brute · R3 2 wisps · R4 shellback · R5 brute, hound · R6 2 imps · R8 The Calamity |
+
+When the Enemies tab is filled in, each Round cell is a list of enemies ("2 imp, hound"), the boss arrives the round after the last filled round, and a goblin fight is marked in its own column.
+
+## 7. Cards
+
+The card list lives in the Zodiac cards sheet. Packages, signatures, elements and package keywords are in [MECHANICS.md](MECHANICS.md). This section covers the rules every card relies on.
+
+Card types: **Hero**, **Equipment**, **Action** and **Nightmare**.
+
+**Equipment** targets one hero (the wearer) and attaches to it for the rest of the fight. Its bonus, or the ability it gives, lasts while it's attached.
+
+- **Out of combat** (Deck, then tap a hero), a hero can wear equipment up to its slots, each piece costing its card cost in points. For example, a promoted hero (2 slots) can wear two 1-cost pieces. Worn equipment isn't drawn: it comes into play attached to the hero when the hero is played.
+- **In a fight**, equipment played from your hand can go on any hero, with no limit.
+
+**Nightmares** are negative cards: they take up space in your deck and your hand and do nothing good. They have no rarity and can't be upgraded. Removing them is the main reason to visit the removal merchant early, and some packages turn them into something useful (Tricks turns nightmares into Trick cards).
+
+- **Hesitation**: Unplayable. Temporary. Two are in every starter deck. (This was the Prank; nothing else about it changed.)
+- More nightmares can come later, from enemies, events or Bloodprice-style costs.
+
+**Card keywords:**
+
+- **Exhaust**: out until the end of the fight.
+- **Temporary**: exhausted instead of discarded at the end of the turn.
+- **Unplayable**: can't be played.
+- **Keep**: stays in hand at the end of the turn.
+- **Unique**: you can own only one copy, and it takes effect only once per fight. Events don't offer a unique card you already own, and a second copy can't be taken. If you somehow end up with two, the second one played costs its actions and does nothing.
+- **X cost**: spends all your remaining actions; X is how many. Playable with 0 actions.
+
+Package keywords (Shield, Ward, Heal, Regrow, Overgrowth, Heft, Poison, Chill and the rest) are defined in [MECHANICS.md](MECHANICS.md).
+
+**Card notation:** (a | b) means base | upgraded, and "-" means nothing. A card with no upgrade written can't be upgraded.
+
+**Pools:** each spirit sees 100 cards: its own 20 (signature) and its 4 packages of 20, each package shared with one other spirit. Recruit, shops and chests offer cards from the spirit's built packages and signature. The old placeholder pool (Knight, Squire, Priest, Sword, Shield and the plain filler actions) is gone.
+
+**Elements:** every card has one of the five Wu Xing elements, Astral (Dragon only), or none (colorless). Elemental packages fix the element of every card in them; other cards pick one by flavor, so all five stay in play for Astral to count.
+
+### 7.1 Starter deck
+
+Every spirit starts with the same deck, except for its starting hero:
+
+- **The starting hero**: the spirit's own animal, always promoted.
+- **12 spirit cards**: one starter action for each zodiac spirit, Rat through Pig. Each shows that spirit doing its thing (when there's card art), and each gives a small taste of what that spirit plays like: Dragon and Rooster hit one target hard and exhaust, Snake chills and poisons, Monkey copies, Dog shields, Pig is a greedy X-cost buff, and so on. The 12 cards are the sheet's Starter rows.
+- **2 Hesitation**.
+
+That's 15 cards. Starter cards have no rarity gem. They can be upgraded like any other card.
+
+## 8. Events
+
+Events, merchants and the penguin chain are in [EVENTS.md](EVENTS.md). Blessings are in [BLESSINGS.md](BLESSINGS.md).
+
+Prices: common 25–75g, uncommon 50–100g, rare 75–150g.
+
+## 9. Fight screen
+
+From top to bottom:
+
+1. **Top bar**: gold, island and floor ("Island 1 · Floor 2"), menu button.
+2. **Fight info** (top right): "Round 3", "Boss in 2" (or "Boss!" once it's here), and small icons for the **next round's arrivals**, so the player can plan.
+3. **Enemy row**: all enemies side by side, shrinking to fit. Under each: attack, HP, and Shield and Ward badges.
+4. **Hero row**: up to 4 heroes, directly below the enemies, with the same stat line.
+5. **Bottom bar**: draw pile count (tap to view), player HP bar, actions left and the **End Turn** button. Discard and exhaust counts can be tapped too.
+6. **Hand**: cards fanned along the bottom edge, overlapping when there are many. Each card shows its cost, name, short text and type.
+
+- Cards show rarity as a small gem on the top-right corner (grey common, blue uncommon, gold rare; none on starter or nightmare cards). A green name means upgraded.
+- Heroes stand on the island in a parchment frame with their portrait, name and stats. Enemies are painted sprites in the sky above them. Bosses wear a gold crown and glow; the goblin glows green-gold.
+
+### 9.1 Playing cards (press, drag, release)
+
+- **Press and hold** a card to pick it up. It follows your finger, and valid targets glow.
+- A card is played only when it's **released in the play area** (the board, above the hand). A targeted card also needs a valid target under the finger. Releasing anywhere else returns the card to your hand. There's no tap-to-play.
+- Untargeted cards: release anywhere in the play area.
+- Hero cards: the gaps in the hero row glow (the ends and between heroes); release over one to place the hero. With 4 heroes, the heroes themselves glow as replace targets.
+- Equipment cards: every hero glows.
+- Cards you can't afford, and unplayable cards, are dimmed and can't be picked up.
+- **Tap** a card (press and release without dragging) to see its full details, including the upgraded version. Tap a unit to see its details.
+- **Damage preview** (high value for feel): during the player's turn, each enemy shows the damage it will take in the coming hero phase next to its HP (e.g. 40 −15), and each hero shows what it will take in the enemy phase. It updates live as cards are played, and it's exact whenever the battle is deterministic.
+
+### 9.2 Battle presentation (the part that matters most)
+
+- Battle phases play as a sequence of steps: attack, hit, damage number, death, gold. Each attacker lunges toward its target, the target flashes, and a number pops up.
+- At 1x speed, a full phase with a few units takes about 2 seconds. Keep it snappy.
+- New arrivals slide or fade in at the start of the round, after the battle phase, so the player sees them before choosing cards.
+- Speed control: 1x / 2x / 4x / instant, remembered between visits.
+- Attack order shows as a small number over each unit during the phases.
+- Each Dawn effect pops a small gold ☀ over its hero just before it resolves, and Dusk gets a banner like the other phases. Lasting fight effects show as small chips under the fight info: "☀ Dawn at Dusk" for Second Sunrise, and a countdown for each pending "after N Dawn effects" card.
+
+## 10. Other screens
+
+- **Title**: night sky with the twelve masks as faint constellations and "ZODIAC" in stars.
+- **Spirit select**: a parchment 3×4 grid of watercolor masks, with the chosen spirit's name, complexity (1–3 stars) and blurb. Spirits other than Ox show placeholder text and can't start a run yet.
+- **Card library** (from spirit select): every package, with its built cards and a dashed slot for each card still to design. Filters for spirit, package, type, rarity and status. Tapping a card shows both levels.
+- **Floor screen**: the floor's 4 nodes as 4 tall parchment tiles in a row (3 events and the fight), each with a painted emblem (the fight shows its boss; a spirit merchant shows its mask), a name and one line of text. Finished nodes get a wax seal, and a won fight is greyed out. Tap one to enter it.
+- **Event screen**: a panel over the floor screen with the event's offers side by side (e.g. 3 cards), a button under each (Buy 50g / Take / Upgrade / Remove / Feed), and a close button.
+- **Island reward**: after the floor 4 and floor 8 bosses, a short banner announces the new action or extra draw.
+- Gold, HP and a Deck button (shows the whole deck) are on every screen.
+
+## 11. Art direction
+
+The look is "round 4": IM Fell English type, parchment panels with ink borders, navy ink buttons, watercolor paint. Numbers in card text and on badges are set in a bold sans. The approved mockups and palette are in [`art/round4/HANDOFF.md`](art/round4/HANDOFF.md); the Midjourney asset plan and prompts are in [`art/MIDJOURNEY.md`](art/MIDJOURNEY.md).
+
+- **Islands**: each is a painted backdrop of sky and a floating island, in the spirit of stages from a storybook galaxy. In a fight, the island's ground lines up with the hero row, so heroes stand on it and enemies come from the sky.
+  - Sunset Isle: dusk sky, the sun setting behind the island, a stone lantern.
+  - Cloud Isle: daylight, banks of cumulus, a waterfall off the edge.
+  - Astral Isle: the title's night sky, nebulae, constellations, glowing crystals. Enemies get a pale rim so they read against the dark.
+- **Enemies**: watercolor-and-ink sprites with an idle motion (hover, breathe, float, flicker). Tapping one shows its sprite, flavor line and stats.
+- **Heroes**: a starting hero uses its spirit's mask; other heroes have painted portraits.
+- **Cards**: the frame shows the type. Heroes: an arched navy frame, with attack and HP on the portrait's corners. Actions: a square crimson-ink frame. Equipment: a chamfered bronze plate with rivets. Nightmares: a torn, ink-blotted frame in bruised violet. The footer shows the type, the hero's equipment slots as diamonds, and the element badge: Wood a green leaf, Fire a red flame, Earth an ochre mountain, Metal a silver bell, Water a blue drop, Astral a star, and an empty ring for colorless. The element also tints the top of the parchment.
+- **Starter cards**: each shows its spirit in action, once there's card art.
+
+## 12. Later (cut from the current build)
+
+Playable spirits other than Ox · signature cards and the remaining packages · path forks on islands 2–3 (the first and third floors of islands 2 and 3 offer a choice of two paths, such as blacksmith vs card shop) · Monkey's transform merchant · Blessings · a free-promotion event, selling heroes, and per-island recruit variants · recruit rerolls · chest variants (reroll, yes/no) · act- and island-specific events beyond the penguin chain · unique encounters that replace your own spirit's merchant · a draw bias for hands 2–3 · a final gold sink before the last boss · scoring · more nightmare cards · enemy abilities · saving a run in progress.

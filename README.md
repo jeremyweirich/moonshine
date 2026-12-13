@@ -2,7 +2,7 @@
 
 A roguelike deckbuilding autobattler (repo name: moonshine). Zodiac spirits, pulled from the stars by a calamity, fight nightmares to get back to the sky.
 
-This is the bare-bones skeleton for testing game feel: plain boxes and text, placeholder numbers. The design lives in Google Drive, linked from [docs/SPEC.md](docs/SPEC.md), which keeps the implementation notes.
+This is the bare-bones skeleton for testing game feel: plain boxes and text, placeholder numbers. The design lives in [docs/SPEC.md](docs/SPEC.md) and the files next to it; card data is in a Google Sheet. Implementation notes are in [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md).
 
 Play: https://jeremyweirich.github.io/moonshine/ (add `?seed=123` to replay a seed).
 

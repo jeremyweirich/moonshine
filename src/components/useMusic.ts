@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
 import { TUNING } from "../data/tuning";
 
+/** Events that may let the page start sound (which ones count depends on the input). */
+const UNLOCK = ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const;
+
 /**
  * Loops the track at `src` while `on`. A new track starts from the top; the same track keeps playing where it was.
- * Browsers won't play sound before the player touches the page, so until then it waits for the first tap or key.
+ * Browsers won't play sound before the player touches the page, so until then it retries on every tap and key.
  * It pauses while the tab is hidden (a phone's lock screen, another app).
  */
 export function useMusic(src: string, on: boolean) {
@@ -26,12 +29,12 @@ export function useMusic(src: string, on: boolean) {
     };
     const onVisibility = () => (document.hidden ? a.pause() : play());
     play();
-    window.addEventListener("pointerdown", play);
-    window.addEventListener("keydown", play);
+    // Which events let a page start sound differs by input: a mouse press counts, but a finger only counts when it
+    // lifts (pointerup / touchend / click). Listen to all of them so the first tap of either kind starts the music.
+    for (const ev of UNLOCK) window.addEventListener(ev, play);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      window.removeEventListener("pointerdown", play);
-      window.removeEventListener("keydown", play);
+      for (const ev of UNLOCK) window.removeEventListener(ev, play);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [src, on]);

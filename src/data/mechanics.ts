@@ -100,4 +100,4 @@ export const BASE_SHAPE = { hero: 1, equipment: 0, standard: 1, nightmare: 0 } a
 export const signaturePool = (spirit: BeastKind) => SPIRIT_SIGNATURES[spirit].toLowerCase();
 
 /** Mechanic pools that have cards so far. */
-export const BUILT_POOLS: Mechanic[] = ["dawn"];
+export const BUILT_POOLS: Mechanic[] = ["dawn", "healing", "thick", "ward"];

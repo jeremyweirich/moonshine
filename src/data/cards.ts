@@ -2,6 +2,10 @@ import type { BeastKind } from "./beasts";
 import type { CardDef, CardLevel, Element } from "../game/types";
 import { HEROES } from "./heroes";
 import { DAWN_POOL } from "./pools/dawn";
+import { HEALING_POOL } from "./pools/healing";
+import { THICK_POOL } from "./pools/thick";
+import { WARD_POOL } from "./pools/ward";
+import { YOKE_POOL } from "./pools/yoke";
 
 // Starter cards and nightmares. Text is generated from the effects, so a card is just data.
 
@@ -42,7 +46,7 @@ export const NIGHTMARES: CardDef[] = [
   { id: "lethargy", name: "Lethargy", category: "nightmare", rarity: "starter", pool: "nightmare", base: { cost: 1, exhaust: true, effects: [{ k: "draw", n: 1 }] } },
 ];
 
-export const ALL_CARDS: CardDef[] = [...HEROES, ...SPIRIT_CARDS, ...NIGHTMARES, ...DAWN_POOL];
+export const ALL_CARDS: CardDef[] = [...HEROES, ...SPIRIT_CARDS, ...NIGHTMARES, ...DAWN_POOL, ...HEALING_POOL, ...THICK_POOL, ...WARD_POOL, ...YOKE_POOL];
 
 const BY_ID = new Map(ALL_CARDS.map((c) => [c.id, c]));
 

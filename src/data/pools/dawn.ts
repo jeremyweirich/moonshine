@@ -40,7 +40,7 @@ const DAWN_CARDS: CardDef[] = [
 
   // Equipment
   gear("morningHay", "Morning Hay", "common", [1, 1], dawn(buff(1, 1)), dawn(buff(2, 2))),
-  gear("stoutBuckler", "Stout Buckler", "common", [1, 1], dawn({ k: "shield", n: 3 })),
+  gear("stoutBuckler", "Stout Buckler", "common", [1, 1], dawn({ k: "shield", n: 3 }), dawn({ k: "shield", n: 5 })),
   gear("startingGun", "Starting Gun", "uncommon", [3, 2], dawn({ k: "attack", fresh: true }), dawn({ k: "attack", fresh: true })),
   gear(
     "sunbreakLance",

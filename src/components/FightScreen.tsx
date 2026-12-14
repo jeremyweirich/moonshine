@@ -6,6 +6,7 @@ import { canAfford, isValidTarget, previewBattle, validTargets, view } from "../
 import type { CardInst, FightState, PlayTarget, Step, Unit } from "../game/types";
 import { EnemySprite } from "./art/Portraits";
 import { CardView } from "./CardView";
+import { Modal } from "./Modal";
 import { UnitView, type UnitFx } from "./UnitView";
 
 export type Pile = "draw" | "discard" | "exhaust";
@@ -18,6 +19,8 @@ interface Props {
   onSpeed: () => void;
   onPlay: (uid: number, target: PlayTarget) => void;
   onEndTurn: () => void;
+  /** Answers a pending choice (Trough Feast): a hand card to exhaust, or null to skip. */
+  onChoose: (uid: number | null) => void;
   onCard: (card: CardInst) => void;
   onUnit: (unit: Unit) => void;
   onPile: (pile: Pile) => void;
@@ -73,7 +76,7 @@ function fxFor(step: Step | null): Map<number, UnitFx> {
 
 const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
-export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, onCard, onUnit, onPile, onHorizon }: Props) {
+export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, onChoose, onCard, onUnit, onPile, onHorizon }: Props) {
   const v = step ? step.view : view(fight);
   const interactive = !step && fight.status === "player";
   const preview = useMemo(() => (interactive ? previewBattle(fight) : null), [fight, interactive]);
@@ -361,6 +364,22 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
         <div className="ghost" style={{ left: drag.x, top: drag.y }}>
           <CardView card={drag.card} className={drag.hover ? "will-play" : ""} />
         </div>
+      )}
+
+      {interactive && fight.choice && (
+        <Modal title={fight.choice.name} onClose={() => onChoose(null)}>
+          <p className="muted small">Exhaust a card from your hand to do it again?</p>
+          <div className="card-grid">
+            {fight.hand.map((c) => (
+              <CardView key={c.uid} card={c} onClick={() => onChoose(c.uid)} />
+            ))}
+          </div>
+          <div className="actions">
+            <button className="primary" onClick={() => onChoose(null)}>
+              Skip
+            </button>
+          </div>
+        </Modal>
       )}
 
       <div className="floats">

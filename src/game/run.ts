@@ -5,7 +5,7 @@ import { FINAL_FIGHT, FLOOR_FIGHTS, fightDef, withBoss } from "../data/fights";
 import { FINAL_FLOOR, islandOf, LAST_FLOOR, localFloor } from "../data/islands";
 import { TUNING } from "../data/tuning";
 import { gainCard, offerPool, openEvent, removeCard, takeBlessing, takeOffer, upgradeCard } from "./events";
-import { addToHand, endTurn, forceWin, playCard, startFight } from "./fight";
+import { addToHand, endTurn, forceWin, playCard, resolveChoice, startFight } from "./fight";
 import { isEquipment, isHero, level } from "./cards";
 import { Rng } from "./rng";
 import type { CardInst, FloorNode, PlayTarget, RunState, Step } from "./types";
@@ -136,6 +136,12 @@ function enterFight(run: RunState, node: number): RunResult {
 
 export function fightPlay(run: RunState, cardUid: number, target: PlayTarget): RunResult {
   const { state, steps } = playCard(run.fight!, cardUid, target);
+  return { run: { ...run, fight: state }, steps };
+}
+
+/** Answers the fight's pending choice: a hand card to exhaust, or null to skip (Trough Feast). */
+export function fightChoose(run: RunState, handUid: number | null): RunResult {
+  const { state, steps } = resolveChoice(run.fight!, handUid);
   return { run: { ...run, fight: state }, steps };
 }
 

@@ -5,7 +5,7 @@ import { abilityName, cardCost, cardName, isEquipment, isHero, level } from "./c
 import * as boss from "./bosses";
 import { discardHand, drawCards, drawOpeningHand, fightDeck } from "./deck";
 import { Rng } from "./rng";
-import type { Ability, CardInst, Effect, FightDef, FightEvent, FightState, FightView, Phase, PlayTarget, Step, Unit } from "./types";
+import type { Ability, CardInst, Effect, FightDef, FightEvent, FightState, FightView, Phase, PlayTarget, Spread, Step, Trigger, Unit } from "./types";
 
 // The fight rules. Every action clones the state, mutates the clone and returns it with the steps
 // that happened, each carrying a view of the fight right after it, for the presentation to play back.
@@ -20,6 +20,8 @@ export class Ctx {
   phase: Phase = "player";
   /** Units whose Dawn effects are resolving right now. They can't be triggered again until done, so retriggers can't loop. */
   dawning = new Set<number>();
+  /** Abilities resolving right now ("uid:trigger"), so an ability can't set itself off again (Willow Nurse, Oxbow). */
+  busy = new Set<string>();
   constructor(public s: FightState) {}
   emit(ev: FightEvent) {
     this.steps.push({ ev, phase: this.phase, view: view(this.s) });
@@ -37,8 +39,12 @@ const islandIdx = (s: FightState) => s.island - 1;
 
 export function view(s: FightState): FightView {
   const copy = (u: Unit): Unit => ({ ...u, equipment: [...u.equipment] });
+  const hero = (u: Unit): Unit => {
+    const strike = power(u, s);
+    return { ...copy(u), strike: strike !== Math.max(0, u.attack - u.chill) ? strike : undefined };
+  };
   return {
-    heroes: s.heroes.map(copy),
+    heroes: s.heroes.map(hero),
     enemies: s.enemies.map(copy),
     hand: [...s.hand],
     counts: { draw: s.draw.length, discard: s.discard.length, exhaust: s.exhaust.length, limbo: s.limbo.length },
@@ -51,6 +57,7 @@ export function view(s: FightState): FightView {
     watchers: s.watchers.map((w) => ({ ...w })),
     duskDawn: s.duskDawn,
     echo: s.echo,
+    choice: s.choice,
   };
 }
 
@@ -86,7 +93,11 @@ export function startFight(deck: CardInst[], def: FightDef, rngState: number, op
     status: "player",
     rng: 0,
     nextUid: 1,
-    draw: fightDeck(deck.filter((c) => c.on === undefined), rng, TUNING.drawPerTurn + (opts.bonusDraw ?? 0)),
+    draw: fightDeck(
+      deck.filter((c) => c.on === undefined),
+      rng,
+      TUNING.drawPerTurn + (opts.bonusDraw ?? 0),
+    ),
     hand: [],
     worn: deck.filter((c) => c.on !== undefined).map((c) => ({ ...c })),
     limbo: [],
@@ -112,6 +123,12 @@ export function startFight(deck: CardInst[], def: FightDef, rngState: number, op
     echo: 0,
     purse: opts.purse ?? 0,
     pool: opts.pool ?? [],
+    played: [],
+    maxHpGained: 0,
+    wardBreaks: 0,
+    wardBreaksLast: 0,
+    extraDraw: 0,
+    resolves: [],
   };
   s.rng = rng.state;
   boss.fightStart(s);
@@ -152,7 +169,8 @@ function makeHero(s: FightState, card: CardInst): Unit {
   const gear = s.worn.filter((g) => g.on === card.uid);
   const gearEffects = gear.flatMap((g) => level(g).effects ?? []);
   const bonus = gearEffects.reduce((b, e) => (e.k === "equip" ? { atk: b.atk + e.atk, hp: b.hp + e.hp } : b), { atk: 0, hp: 0 });
-  const granted = gearEffects.flatMap((e) => (e.k === "grant" ? [e.ability] : []));
+  const granted = gear.flatMap((g) => (level(g).effects ?? []).flatMap((e) => (e.k === "grant" ? [{ ...e.ability, from: g.uid }] : [])));
+  const ward = gearEffects.reduce((n, e) => n + (e.k === "ward" ? e.n : 0), 0);
   return {
     uid: s.nextUid++,
     side: "hero",
@@ -162,7 +180,7 @@ function makeHero(s: FightState, card: CardInst): Unit {
     hp: h.hp + bonus.hp,
     maxHp: h.hp + bonus.hp,
     shield: 0,
-    ward: 0,
+    ward,
     chill: 0,
     poison: 0,
     attacks: h.attacks ?? 1,
@@ -192,11 +210,14 @@ function beginRound(ctx: Ctx, opening = false) {
   boss.roundStart(ctx);
   if (over(s)) return;
   s.dawnThisTurn = 0;
+  s.played = [];
+  s.maxHpGained = 0;
   for (const u of [...s.heroes, ...s.enemies]) u.attacked = false;
   if (!boss.dawnBlocked(s)) for (const hero of [...s.heroes]) triggerDawn(ctx, hero, boss.dawnTimes(s));
   boss.enemyDawn(ctx);
   if (over(s)) return;
-  const n = Math.max(0, s.drawPerTurn - boss.drawPenalty(s));
+  const n = Math.max(0, s.drawPerTurn - boss.drawPenalty(s)) + s.extraDraw;
+  s.extraDraw = 0;
   if (opening) drawOpeningHand(s, n);
   else drawCards(s, n);
   s.actions = s.actionsPerTurn;
@@ -209,7 +230,7 @@ function beginRound(ctx: Ctx, opening = false) {
 function dusk(ctx: Ctx) {
   const s = ctx.s;
   if (over(s)) return;
-  const heroes = s.duskDawn && s.heroes.some((h) => dawnAbilities(h).length);
+  const heroes = s.duskDawn && s.heroes.some((h) => dawnAbilities(h, s).length);
   if (!heroes && !boss.duskNeeded(s)) return;
   ctx.phase = "dusk";
   ctx.emit({ t: "phase", phase: "dusk", round: s.round });
@@ -273,11 +294,16 @@ function cleanup(ctx: Ctx) {
     ctx.emit({ t: "leave", uids: goblins.map((g) => g.uid) });
     s.enemies = s.enemies.filter((e) => !e.goblin);
   }
+  for (const hero of [...s.heroes]) fire(ctx, hero, (t) => t.k === "cleanup");
   // Shield expires; Chill halves; Ward lasts until it breaks.
   for (const u of [...s.heroes, ...s.enemies]) {
     u.shield = 0;
     u.chill = Math.floor(u.chill / 2);
+    u.skipAttack = undefined;
+    u.unyielding = undefined;
   }
+  s.wardBreaksLast = s.wardBreaks;
+  s.wardBreaks = 0;
   boss.bossCleanup(ctx);
   if (over(s)) return;
   s.round++;
@@ -289,6 +315,7 @@ export function endTurn(state: FightState): Result {
   const s = structuredClone(state);
   const ctx = new Ctx(s);
   if (over(s)) return { state: s, steps: [] };
+  s.choice = undefined;
   boss.endPlayerTurn(ctx);
   discardHand(s);
   dusk(ctx);
@@ -299,8 +326,10 @@ export function endTurn(state: FightState): Result {
 
 // ---------- attacks and damage ----------
 
-function heroAttack(ctx: Ctx, hero: Unit) {
+/** A hero's attack: each hit goes to the front enemy. `heft`: this attack deals its max HP (Earthshaker Charge). */
+function heroAttack(ctx: Ctx, hero: Unit, heft = false) {
   const s = ctx.s;
+  if (hero.skipAttack) return;
   for (let i = 0; i < hero.attacks; i++) {
     if (over(s) || !s.heroes.includes(hero)) return;
     const target = s.enemies[0];
@@ -308,16 +337,50 @@ function heroAttack(ctx: Ctx, hero: Unit) {
     ctx.emit({ t: "attack", from: hero.uid, to: target.uid });
     hero.attacked = true;
     // "When attacking" lands before the damage, so it counts toward this hit.
-    for (const ab of hero.abilities) if (ab.trigger.k === "onAttack" && !over(s)) applyAbility(ctx, hero, ab);
+    fire(ctx, hero, (t) => t.k === "onAttack");
     if (over(s) || !s.heroes.includes(hero)) return;
     // The target may have died to a "when attacking" effect; the hit goes to whoever is in front now.
     const now = s.enemies.includes(target) ? target : s.enemies[0];
-    if (now) damageUnit(ctx, now, power(hero, s), { unit: hero });
+    if (now) damageUnit(ctx, now, power(hero, s, heft), { unit: hero });
+    const right = s.heroes[s.heroes.indexOf(hero) + 1];
+    if (right && !over(s)) fire(ctx, right, (t) => t.k === "leftAttacks");
   }
+  if (!over(s) && s.heroes.includes(hero)) fire(ctx, hero, (t) => t.k === "afterAttack");
 }
 
-/** Attack after Chill (doubled in the Fickle Sky's rain). Chill at or above attack means Frozen: it deals nothing. */
-export const power = (u: Unit, s?: FightState) => Math.max(0, u.attack - u.chill * (s ? boss.chillFactor(s) : 1));
+/**
+ * What a unit's attacks deal: its attack after Chill (doubled in the Fickle Sky's rain); Chill at or above it means Frozen.
+ * A hero's attack counts auras (Lead Rope, Ploughmate), and Heft or Tower Pavise swap it for max HP or Shield;
+ * Ramming Horns adds a share of max HP and Duelist's Saber multiplies while it has Ward.
+ */
+export function power(u: Unit, s?: FightState, heft = false): number {
+  const chill = u.chill * (s ? boss.chillFactor(s) : 1);
+  if (!s || u.side !== "hero") return Math.max(0, u.attack - chill);
+  const abs = abilitiesOf(s, u);
+  const has = (k: string) => abs.some((a) => a.effect.k === k);
+  const base = heft || has("heft") ? u.maxHp : has("shieldStrike") ? u.shield : attackOf(s, u);
+  let dmg = Math.max(0, base - chill);
+  for (const a of abs) if (a.effect.k === "maxHpBonus") dmg += Math.floor((u.maxHp * a.effect.pct) / 100);
+  if (u.ward > 0) {
+    const pct = abs.reduce((n, a) => n + (a.effect.k === "wardPower" ? a.effect.pct : 0), 0);
+    dmg = Math.floor((dmg * (100 + pct)) / 100);
+  }
+  return dmg;
+}
+
+/** A hero's attack stat with auras: Lead Rope on the ally to its left, Ploughmate's own while it has a left ally. */
+export function attackOf(s: FightState, u: Unit): number {
+  let atk = u.attack;
+  if (u.side !== "hero") return atk;
+  const i = s.heroes.indexOf(u);
+  for (const h of s.heroes) {
+    for (const a of abilitiesOf(s, h)) {
+      if (a.effect.k !== "aura" || (a.effect.whileLeft && !s.heroes[s.heroes.indexOf(h) - 1])) continue;
+      if (abilityTargets(s, h, a).includes(u)) atk += a.effect.n;
+    }
+  }
+  return i < 0 ? u.attack : atk;
+}
 
 function enemyAttack(ctx: Ctx, enemy: Unit) {
   const s = ctx.s;
@@ -347,8 +410,11 @@ function enemyAttack(ctx: Ctx, enemy: Unit) {
 /** The ally whose Yoke shares this hero's damage (Ox, standing to its right), if any. */
 function sharerOf(s: FightState, u: Unit): Unit | undefined {
   if (u.side !== "hero") return undefined;
-  return s.heroes.find((h) => h !== u && h.abilities.some((a) => a.effect.k === "shareDamage" && abilityTargets(s, h, a).includes(u)));
+  return s.heroes.find((h) => h !== u && abilitiesOf(s, h).some((a) => a.effect.k === "shareDamage" && abilityTargets(s, h, a).includes(u)));
 }
+
+/** Hits under this much don't touch the unit's Ward (Discerning Aegis). */
+const wardMin = (s: FightState, u: Unit) => Math.max(1, ...abilitiesOf(s, u).map((a) => (a.effect.k === "wardMin" ? a.effect.n : 0)));
 
 /**
  * A hit: Ward negates it whole (one stack), else a Yoke sharer takes half (rounded down) as its own hit,
@@ -357,9 +423,11 @@ function sharerOf(s: FightState, u: Unit): Unit | undefined {
 export function damageUnit(ctx: Ctx, u: Unit, amount: number, src?: DamageSource, shared = false) {
   const s = ctx.s;
   amount = boss.modifyHit(ctx, u, amount, src);
-  if (u.ward > 0 && amount > 0) {
-    u.ward--;
+  if (u.ward > 0 && amount > 0 && amount >= wardMin(s, u)) {
+    // Unyielding: the Ward negates the hit without breaking.
+    if (!u.unyielding) u.ward--;
     ctx.emit({ t: "hit", uid: u.uid, amount: 0, blocked: 0, warded: true });
+    if (!u.unyielding) wardBroke(ctx, u, amount, src?.unit);
     return;
   }
   const sharer = shared ? undefined : sharerOf(s, u);
@@ -398,6 +466,7 @@ export function kill(ctx: Ctx, u: Unit) {
   const s = ctx.s;
   ctx.emit({ t: "death", uid: u.uid });
   if (u.side === "hero") {
+    leaving(ctx, u);
     s.heroes = s.heroes.filter((h) => h !== u);
     s.exhaust.push(u.card!);
     s.discard.push(...u.equipment.filter((c) => c.on === undefined));
@@ -437,55 +506,144 @@ export function lose(ctx: Ctx, reason: "hp" | "cap") {
 /** The weakest enemy: lowest HP, leftmost on a tie. */
 const weakestEnemy = (s: FightState) => s.enemies.reduce<Unit | undefined>((best, e) => (!best || e.hp < best.hp ? e : best), undefined);
 
-function abilityTargets(s: FightState, hero: Unit, ab: Ability): Unit[] {
+/** What a trigger is about: an amount (healed, negated, gained) and the units involved. */
+export interface TriggerInfo {
+  amount?: number;
+  /** The ally healed, whose Ward broke, or who left. */
+  it?: Unit;
+  /** Who hit the Ward that broke. */
+  attacker?: Unit;
+}
+
+const alive = (s: FightState, u: Unit | undefined): u is Unit => !!u && (s.heroes.includes(u) || s.enemies.includes(u));
+
+function abilityTargets(s: FightState, hero: Unit, ab: Ability, info: TriggerInfo = {}): Unit[] {
   const i = s.heroes.indexOf(hero);
+  const some = (...us: (Unit | undefined)[]) => us.filter((u): u is Unit => !!u);
   switch (ab.scope) {
     case "self":
       return [hero];
     case "selfAndAdjacent":
-      return [s.heroes[i - 1], hero, s.heroes[i + 1]].filter(Boolean);
+      return i < 0 ? [hero] : some(s.heroes[i - 1], hero, s.heroes[i + 1]);
     case "left":
-      return [s.heroes[i - 1]].filter(Boolean);
+      return i < 0 ? [] : some(s.heroes[i - 1]);
+    case "right":
+      return i < 0 ? [] : some(s.heroes[i + 1]);
     case "adjacent":
-      return [s.heroes[i - 1], s.heroes[i + 1]].filter(Boolean);
+      return i < 0 ? [] : some(s.heroes[i - 1], s.heroes[i + 1]);
     case "allAllies":
       return [...s.heroes];
+    case "it":
+      return some(info.it).filter((u) => alive(s, u));
+    case "attacker":
+      return some(info.attacker).filter((u) => alive(s, u));
     case "weakestEnemy":
-      return [weakestEnemy(s)].filter((u): u is Unit => !!u);
+      return some(weakestEnemy(s));
+    case "allEnemies":
+      return [...s.enemies];
+    case "frontEnemy":
+      return some(s.enemies[0]);
+    case "secondEnemy":
+      return some(s.enemies[1]);
   }
 }
 
-function applyAbility(ctx: Ctx, hero: Unit, ab: Ability) {
+/**
+ * A hero's abilities: its own (with its equipment's), and with Starbound Yoke also every Yoke ability of its neighbors.
+ * Copied abilities resolve as this hero's, so "left" and "right" point at its own neighbors.
+ */
+export function abilitiesOf(s: FightState, u: Unit): Ability[] {
+  if (!u.abilities.some((a) => a.effect.k === "starbound")) return u.abilities;
+  const i = s.heroes.indexOf(u);
+  const borrowed = [s.heroes[i - 1], s.heroes[i + 1]].flatMap((h) => (h && i >= 0 ? h.abilities.filter((a) => a.yoke) : []));
+  return [...u.abilities, ...borrowed];
+}
+
+/** Resolves a hero's abilities whose trigger matches. An ability already resolving doesn't set itself off again. */
+function fire(ctx: Ctx, hero: Unit, match: (t: Trigger) => boolean, info: TriggerInfo = {}) {
   const s = ctx.s;
-  const targets = abilityTargets(s, hero, ab);
+  for (const ab of abilitiesOf(s, hero)) {
+    if (over(s) || !s.heroes.includes(hero)) return;
+    if (!match(ab.trigger)) continue;
+    const key = `${hero.uid}:${ab.trigger.k}:${ab.effect.k}`;
+    if (ctx.busy.has(key)) continue;
+    ctx.busy.add(key);
+    applyAbility(ctx, hero, ab, info);
+    ctx.busy.delete(key);
+  }
+}
+
+const pctOf = (n: number, pct: number) => Math.floor((n * pct) / 100);
+
+function applyAbility(ctx: Ctx, hero: Unit, ab: Ability, info: TriggerInfo = {}) {
+  const s = ctx.s;
+  const targets = abilityTargets(s, hero, ab, info);
   const e = ab.effect;
+  const amount = info.amount ?? 0;
   switch (e.k) {
     case "buff":
       if (targets.length) buff(ctx, targets, e.atk, e.hp);
       break;
-    case "shield":
-      if (targets.length) addShield(ctx, targets, e.n);
+    case "shield": {
+      const n = e.pct !== undefined ? pctOf(amount, e.pct) : e.n;
+      if (targets.length && n > 0) addShield(ctx, targets, n);
       break;
-    case "damage":
-      for (const u of targets) if (!over(s)) damageUnit(ctx, u, e.n, { unit: hero });
+    }
+    case "damage": {
+      const n = e.pct === undefined ? e.n : pctOf(e.of === "attack" ? attackOf(s, hero) : amount, e.pct);
+      if (n > 0) for (const u of targets) if (!over(s) && alive(s, u)) damageUnit(ctx, u, n, { unit: hero });
       break;
+    }
     case "attack":
-      if (!(e.fresh && hero.attacked) && s.heroes.includes(hero)) heroAttack(ctx, hero);
+      for (const u of targets) {
+        for (let t = 0; t < (e.times ?? 1); t++) if (!over(s) && s.heroes.includes(u) && !(e.fresh && u.attacked)) heroAttack(ctx, u);
+      }
       break;
     case "triggerDawn":
       for (const u of targets) triggerDawn(ctx, u);
       break;
-    case "dawnEcho":
-    case "shareDamage":
+    case "heal":
+      for (const u of targets) if (!over(s)) heal(ctx, u, e.n, !!e.regrow && !!s.regrowOvergrowth);
+      break;
+    case "ward":
+      if (e.everyOther && s.round % 2 === 1) break;
+      for (const u of targets) if (!(e.ifNone && u.ward > 0)) addStatus(ctx, u, "ward", e.n);
+      break;
+    case "attackFromAmount": {
+      const n = pctOf(amount, e.pct);
+      if (n > 0) buff(ctx, targets, n, 0);
+      break;
+    }
+    case "growAndHurt":
+      for (const u of targets) {
+        buff(ctx, [u], 0, e.hp);
+        if (!over(s) && s.heroes.includes(u)) loseHp(ctx, u, e.dmg, 0);
+      }
+      break;
+    case "inherit":
+      if (info.it) {
+        const atk = pctOf(info.it.attack, e.pct);
+        const hp = pctOf(info.it.maxHp, e.pct);
+        if (atk || hp) buff(ctx, targets, atk, hp);
+      }
+      break;
+    case "shieldToMaxHp":
+      for (const u of targets) {
+        const n = pctOf(u.shield, e.pct);
+        if (n > 0) buff(ctx, [u], 0, n);
+      }
+      break;
+    default:
+      // Passives (Heft, auras, Ward minimums, …) are read where they apply.
       break;
   }
 }
 
 // ---------- Dawn ----------
 
-export const dawnAbilities = (u: Unit) => u.abilities.filter((a) => a.trigger.k === "dawn");
+export const dawnAbilities = (u: Unit, s?: FightState) => (s ? abilitiesOf(s, u) : u.abilities).filter((a) => a.trigger.k === "dawn");
 /** Möbius Belts on the board: each makes every Dawn effect trigger once more. */
-const dawnEchoes = (s: FightState) => s.heroes.reduce((n, h) => n + h.abilities.filter((a) => a.effect.k === "dawnEcho").length, 0);
+const dawnEchoes = (s: FightState) => s.heroes.reduce((n, h) => n + abilitiesOf(s, h).filter((a) => a.effect.k === "dawnEcho").length, 0);
 
 /**
  * Triggers each of a hero's Dawn effects, `times` times over (each one also echoes once per Möbius Belt).
@@ -496,7 +654,7 @@ function triggerDawn(ctx: Ctx, hero: Unit, times = 1) {
   if (ctx.dawning.has(hero.uid)) return;
   ctx.dawning.add(hero.uid);
   for (let t = 0; t < times; t++) {
-    for (const ab of dawnAbilities(hero)) {
+    for (const ab of dawnAbilities(hero, s)) {
       for (let r = 0; r < 1 + dawnEchoes(s); r++) {
         if (over(s) || !s.heroes.includes(hero)) break;
         ctx.emit({ t: "dawn", uid: hero.uid });
@@ -513,7 +671,7 @@ function afterDawnEffect(ctx: Ctx) {
   const s = ctx.s;
   s.dawnThisTurn++;
   for (const hero of [...s.heroes]) {
-    for (const ab of hero.abilities) if (ab.trigger.k === "dawnEffect" && s.heroes.includes(hero) && !over(s)) applyAbility(ctx, hero, ab);
+    if (s.heroes.includes(hero) && !over(s)) fire(ctx, hero, (t) => t.k === "dawnEffect");
   }
   for (const w of [...s.watchers]) {
     if (over(s)) return;
@@ -529,27 +687,109 @@ function afterDawnEffect(ctx: Ctx) {
   }
 }
 
-export function buff(ctx: Ctx, units: Unit[], atk: number, hp: number) {
-  for (const u of units) {
+/**
+ * +atk/+hp (HP buffs raise max HP and HP alike). Max HP gains go through `grow`, so Earth Mother, Loam Pouch
+ * (`fromCard`) and Growing Boar see them; each hero gets its own event when the gains differ.
+ */
+export function buff(ctx: Ctx, units: Unit[], atk: number, hp: number, fromCard = false) {
+  const s = ctx.s;
+  const gains = units.map((u) => {
     u.attack += atk;
-    u.hp += hp;
-    u.maxHp += hp;
+    return hp > 0 ? grow(s, u, hp, true, fromCard) : ((u.hp += hp), (u.maxHp += hp), hp);
+  });
+  for (const g of [...new Set(gains)]) ctx.emit({ t: "buff", uids: units.filter((_, i) => gains[i] === g).map((u) => u.uid), atk, hp: g });
+  units.forEach((u, i) => gains[i] > 0 && afterGrow(ctx, u, gains[i]));
+}
+
+/** Raises max HP (and HP, unless `maxOnly`), with Earth Mother's and Loam Pouch's extra. Returns the gain; call afterGrow once it's shown. */
+function grow(s: FightState, u: Unit, n: number, withHp: boolean, fromCard: boolean): number {
+  if (u.side === "hero") {
+    const mult = s.heroes.reduce((p, h) => p + abilitiesOf(s, h).reduce((q, a) => q + (a.effect.k === "maxHpMult" ? a.effect.pct : 0), 0), 0);
+    n += pctOf(n, mult);
+    if (fromCard) for (const a of abilitiesOf(s, u)) if (a.effect.k === "cardMaxHp") n += a.effect.n;
+    s.maxHpGained += n;
   }
-  ctx.emit({ t: "buff", uids: units.map((u) => u.uid), atk, hp });
+  u.maxHp += n;
+  if (withHp) u.hp += n;
+  return n;
+}
+
+/** "Whenever this gains max HP" (Growing Boar). */
+function afterGrow(ctx: Ctx, u: Unit, n: number) {
+  if (u.side === "hero" && !over(ctx.s)) fire(ctx, u, (t) => t.k === "gainMaxHp", { amount: n });
 }
 
 function addShield(ctx: Ctx, units: Unit[], n: number) {
   for (const u of units) u.shield += n;
   ctx.emit({ t: "shield", uids: units.map((u) => u.uid), n });
+  for (const u of units) if (u.side === "hero") fire(ctx, u, (t) => t.k === "gainShield", { amount: n });
 }
 
-/** Heals up to max HP. Overgrowth: half the excess (rounded down) raises max HP only, leaving room for the next heal. */
-export function heal(ctx: Ctx, u: Unit, n: number, overgrowth: boolean) {
-  const amount = Math.min(n, u.maxHp - u.hp);
-  const grow = overgrowth ? Math.floor((n - amount) / 2) : 0;
+/**
+ * Heals up to max HP and returns the HP restored. Overgrowth (or Banyan Crown): half the excess (rounded down)
+ * raises max HP only, leaving room for the next heal. Then "when healed" abilities, Nurse Cow's share, and
+ * "when an ally is healed" abilities of every hero.
+ */
+export function heal(ctx: Ctx, u: Unit, n: number, overgrowth: boolean): number {
+  const s = ctx.s;
+  if (u.side === "hero" && abilitiesOf(s, u).some((a) => a.effect.k === "overgrowAll")) overgrowth = true;
+  const hurt = u.hp < u.maxHp;
+  const amount = Math.max(0, Math.min(n, u.maxHp - u.hp));
+  const excess = overgrowth ? Math.floor((n - amount) / 2) : 0;
   u.hp += amount;
-  u.maxHp += grow;
-  ctx.emit({ t: "heal", uid: u.uid, amount, grow });
+  const grew = excess > 0 ? grow(s, u, excess, false, false) : 0;
+  ctx.emit({ t: "heal", uid: u.uid, amount, grow: grew });
+  if (u.side !== "hero") return amount;
+  if (grew) afterGrow(ctx, u, grew);
+  fire(ctx, u, (t) => t.k === "healed" && (!t.hurt || hurt), { amount, it: u });
+  for (const h of [...s.heroes]) {
+    if (over(s)) break;
+    for (const a of abilitiesOf(s, h)) {
+      if (a.effect.k !== "shareHealing" || !abilityTargets(s, h, a).length || h !== u) continue;
+      const key = `${h.uid}:share`;
+      if (ctx.busy.has(key)) continue;
+      ctx.busy.add(key);
+      for (const t of abilityTargets(s, h, a)) heal(ctx, t, n, overgrowth);
+      ctx.busy.delete(key);
+    }
+  }
+  for (const h of [...s.heroes]) if (!over(s)) fire(ctx, h, (t) => t.k === "allyHealed", { amount, it: u });
+  return amount;
+}
+
+/** One of a hero's Ward stacks broke (negating `negated` damage from `attacker`): every break payoff. */
+function wardBroke(ctx: Ctx, u: Unit, negated: number, attacker?: Unit) {
+  const s = ctx.s;
+  if (u.side !== "hero") return;
+  s.wardBreaks++;
+  const info: TriggerInfo = { amount: negated, it: u, attacker };
+  if (s.watchful && s.watchful.round !== s.round) {
+    s.watchful.round = s.round;
+    s.extraDraw++;
+    ctx.emit({ t: "gain", uid: u.uid, text: "Draw next turn" });
+    if (s.watchful.shield) addShield(ctx, [u], s.watchful.shield);
+  }
+  for (const r of s.resolves.filter((r) => r.hero === u.uid && r.round === s.round)) {
+    s.resolves = s.resolves.filter((x) => x !== r);
+    for (const pile of [s.limbo, s.discard]) {
+      const i = pile.findIndex((c) => c.uid === r.card);
+      if (i < 0) continue;
+      const [card] = pile.splice(i, 1);
+      if (r.free) card.discount = (card.discount ?? 0) + level(card).cost;
+      s.hand.push(card);
+      ctx.emit({ t: "gain", uid: u.uid, text: `${cardName(card)} returns` });
+      break;
+    }
+  }
+  fire(ctx, u, (t) => t.k === "wardBreak", info);
+  for (const h of [...s.heroes]) if (!over(s)) fire(ctx, h, (t) => t.k === "allyWardBreak", info);
+}
+
+/** A hero leaves the board (dies, is replaced or absorbed): Memorial Bell on the ally to its right. */
+function leaving(ctx: Ctx, u: Unit) {
+  const s = ctx.s;
+  const right = s.heroes[s.heroes.indexOf(u) + 1];
+  if (right && !over(s)) fire(ctx, right, (t) => t.k === "leftLeaves", { it: u });
 }
 
 export function addStatus(ctx: Ctx, u: Unit, kind: "ward" | "chill" | "poison", n: number) {
@@ -561,7 +801,7 @@ export function addStatus(ctx: Ctx, u: Unit, kind: "ward" | "chill" | "poison", 
 
 export function canAfford(s: FightState, card: CardInst): boolean {
   const lv = level(card);
-  return !lv.unplayable && (lv.x || cardCost(card) <= s.actions);
+  return !lv.unplayable && !s.choice && (lv.x || cardCost(card) <= s.actions);
 }
 
 /** Every place the card can be dropped right now. Empty if it can't be played. */
@@ -579,8 +819,11 @@ export function validTargets(s: FightState, card: CardInst): PlayTarget[] {
       return [{ k: "none" }];
     case "enemy":
       return s.enemies.map(unit);
-    case "ally":
-      return s.heroes.map(unit);
+    case "ally": {
+      const needs = level(card).needs;
+      const ok = (h: Unit, i: number) => (needs === "ward" ? h.ward > 0 : needs === "left" ? i > 0 : needs === "right" ? i < s.heroes.length - 1 : true);
+      return s.heroes.filter(ok).map(unit);
+    }
     case "any":
       return [...s.enemies, ...s.heroes].map(unit);
   }
@@ -604,6 +847,7 @@ export function playCard(state: FightState, cardUid: number, target: PlayTarget)
   const x = lv.x ? s.actions : 0;
   s.actions -= lv.x ? x : cardCost(card);
   card.discount = undefined;
+  s.played.push(card.id);
   const onBoard = [...s.heroes];
   // Copies waiting for this card (Monkey See, Monkey Do). Taken now, so a copier played next queues for the card after it.
   const copies = s.echo;
@@ -626,6 +870,20 @@ export function playCard(state: FightState, cardUid: number, target: PlayTarget)
     applyEffect(ctx, e, unit, card, x);
   }
 
+  // Twin Calf: an action that targets it is copied on the ally to its right (and on down the line of Twin Calves).
+  if (!spent && def.category === "standard" && unit?.side === "hero") {
+    const seen = new Set([unit.uid]);
+    for (let at: Unit | undefined = unit; at && s.heroes.includes(at) && !over(s);) {
+      const twin: Ability | undefined = abilitiesOf(s, at).find((a) => a.effect.k === "twin");
+      const next: Unit | undefined = twin && abilityTargets(s, at, twin)[0];
+      if (!next || seen.has(next.uid)) break;
+      seen.add(next.uid);
+      ctx.emit({ t: "gain", uid: next.uid, text: "Copied" });
+      for (const e of lv.effects ?? []) if (!over(s)) applyEffect(ctx, e, next, card, x);
+      at = next;
+    }
+  }
+
   // A copy resolves the same effects on the same target, at the same X. It fizzles if the target is gone;
   // heroes and unique cards can't be copied (there's only ever one of each).
   for (let i = 0; i < copies && !spent && !def.unique && !isHero(card); i++) {
@@ -641,7 +899,7 @@ export function playCard(state: FightState, cardUid: number, target: PlayTarget)
   for (const hero of onBoard) {
     if (over(s) || !s.heroes.includes(hero)) continue;
     hero.counter++;
-    for (const ab of hero.abilities) if (ab.trigger.k === "everyNCards" && hero.counter % ab.trigger.n === 0) applyAbility(ctx, hero, ab);
+    fire(ctx, hero, (t) => t.k === "everyNCards" && hero.counter % t.n === 0);
   }
   boss.onCardPlayed(ctx);
   return { state: s, steps: ctx.steps };
@@ -655,6 +913,7 @@ function placeHero(ctx: Ctx, card: CardInst, target: PlayTarget) {
   } else if (target.k === "replace") {
     const i = s.heroes.findIndex((h) => h.uid === target.uid);
     const old = s.heroes[i];
+    leaving(ctx, old);
     ctx.emit({ t: "leave", uids: [old.uid] });
     s.exhaust.push(old.card!);
     // Gear added in the fight goes to discard; worn gear leaves with its hero.
@@ -662,6 +921,49 @@ function placeHero(ctx: Ctx, card: CardInst, target: PlayTarget) {
     s.heroes[i] = unit;
   }
   ctx.emit({ t: "arrive", uid: unit.uid });
+  fire(ctx, unit, (t) => t.k === "enter");
+}
+
+/** Who a card effect lands on: the target, or with `to`, all allies, its neighbors, or it and one neighbor. */
+function spread(s: FightState, unit: Unit | undefined, to?: Spread): Unit[] {
+  if (to === "all") return [...s.heroes];
+  if (!unit || !(s.heroes.includes(unit) || s.enemies.includes(unit))) return [];
+  const row = unit.side === "hero" ? s.heroes : s.enemies;
+  const i = row.indexOf(unit);
+  const some = (...us: (Unit | undefined)[]) => us.filter((u): u is Unit => !!u);
+  if (to === "adjacent") return some(row[i - 1], row[i + 1]);
+  if (to === "withRight") return some(unit, row[i + 1]);
+  if (to === "withLeft") return some(unit, row[i - 1]);
+  return [unit];
+}
+
+/** A buff from a card. With Great Harness in play, a buff on one hero also goes to the allies next to it. */
+function cardBuff(ctx: Ctx, units: Unit[], atk: number, hp: number, single: boolean) {
+  const s = ctx.s;
+  if (!units.length) return;
+  buff(ctx, units, atk, hp, true);
+  if (s.harness && single && units[0].side === "hero" && s.heroes.includes(units[0])) {
+    const next = spread(s, units[0], "adjacent");
+    if (next.length) buff(ctx, next, atk, hp, true);
+  }
+}
+
+/** Pick a card from the hand to exhaust and resolve the pending effects again, or `null` to skip (Trough Feast). */
+export function resolveChoice(state: FightState, handUid: number | null): Result {
+  const s = structuredClone(state);
+  const ctx = new Ctx(s);
+  const choice = s.choice;
+  if (!choice) return { state: s, steps: [] };
+  s.choice = undefined;
+  const i = handUid === null ? -1 : s.hand.findIndex((c) => c.uid === handUid);
+  if (i >= 0) {
+    const [gone] = s.hand.splice(i, 1);
+    s.exhaust.push(gone);
+    ctx.emit({ t: "gain", uid: s.heroes[0]?.uid ?? 0, text: `Exhausted ${cardName(gone)}` });
+    const unit = [...s.heroes, ...s.enemies].find((u) => u.uid === choice.target);
+    for (const e of choice.effects) if (!over(s)) applyEffect(ctx, e, unit, choice.card, 0);
+  }
+  return { state: s, steps: ctx.steps };
 }
 
 function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst, x: number) {
@@ -669,25 +971,29 @@ function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst
   const alive = unit && (s.heroes.includes(unit) || s.enemies.includes(unit));
   switch (e.k) {
     case "damage":
-      if (alive) damageUnit(ctx, unit, e.n, { card });
+      if (alive) damageUnit(ctx, unit, e.n + (e.ifWard && s.heroes.some((h) => h.ward > 0) ? e.ifWard : 0), { card });
       break;
-    case "shield":
-      if (alive) addShield(ctx, [unit], e.n);
+    case "shield": {
+      const to = spread(s, unit, e.to);
+      if (to.length) addShield(ctx, to, e.n);
       break;
+    }
     case "buff": {
       const n = (e.times ?? 1) + (e.x ? x : 0);
-      if (alive && n > 0) buff(ctx, [unit], e.atk * n, e.hp * n);
+      if (n > 0) cardBuff(ctx, spread(s, unit, e.to), e.atk * n, e.hp * n, !e.to);
       break;
     }
     case "equip":
-      if (alive) buff(ctx, [unit], e.atk, e.hp);
+      if (alive) buff(ctx, [unit], e.atk, e.hp, true);
       break;
-    case "heal":
-      if (alive) heal(ctx, unit, e.n, !!e.overgrowth);
+    case "heal": {
+      const others = e.perHealing ? s.played.filter((id) => cardDef(id).pool === "healing").length - 1 : 0;
+      for (let r = 0; r < 1 + Math.max(0, others); r++) for (const u of spread(s, unit, e.to)) if (!over(s)) heal(ctx, u, e.n, !!e.overgrowth);
       break;
+    }
     case "ward": {
-      const to = e.leftmost ? s.heroes[0] : alive ? unit : undefined;
-      if (to) addStatus(ctx, to, "ward", e.n);
+      const to = e.leftmost ? [s.heroes[0]].filter(Boolean) : spread(s, unit, e.to);
+      for (const u of to) addStatus(ctx, u, "ward", e.n);
       break;
     }
     case "chill":
@@ -707,8 +1013,11 @@ function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst
       ctx.emit({ t: "echo" });
       break;
     case "attackNow":
-      if (alive && unit.side === "hero") heroAttack(ctx, unit);
-      else if (alive) enemyAttack(ctx, unit);
+      for (let t = 0; t < (e.times ?? 1); t++) {
+        if (over(s) || !(unit && (s.heroes.includes(unit) || s.enemies.includes(unit)))) break;
+        if (unit.side === "hero") heroAttack(ctx, unit, !!e.heft);
+        else enemyAttack(ctx, unit);
+      }
       break;
     case "draw": {
       const n = drawCards(s, e.n);
@@ -721,7 +1030,7 @@ function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst
       break;
     case "grant":
       if (alive) {
-        unit.abilities.push(e.ability);
+        unit.abilities.push(isEquipment(card) ? { ...e.ability, from: card.uid } : e.ability);
         ctx.emit({ t: "gain", uid: unit.uid, text: abilityName(e.ability) });
       }
       break;
@@ -739,7 +1048,8 @@ function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst
     }
     case "afterDawn":
       if (e.then.k === "draw") s.watchers.push({ id: s.nextUid++, name: cardName(card), left: e.n, total: e.n, then: e.then });
-      else if (alive && unit.side === "hero") s.watchers.push({ id: s.nextUid++, name: `${cardName(card)}: ${unit.name}`, left: e.n, total: e.n, then: { k: "attack", uid: unit.uid } });
+      else if (alive && unit.side === "hero")
+        s.watchers.push({ id: s.nextUid++, name: `${cardName(card)}: ${unit.name}`, left: e.n, total: e.n, then: { k: "attack", uid: unit.uid } });
       break;
     case "damagePerDawn":
       if (alive && s.dawnThisTurn > 0) damageUnit(ctx, unit, e.n * s.dawnThisTurn, { card });
@@ -747,6 +1057,149 @@ function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst
     case "duskDawn":
       s.duskDawn = true;
       break;
+
+    // Healing
+    case "regrow":
+      for (const u of spread(s, unit, e.to)) {
+        const i = u.abilities.findIndex((a) => a.effect.k === "heal" && a.effect.regrow);
+        const n = (i >= 0 && u.abilities[i].effect.k === "heal" ? u.abilities[i].effect.n : 0) + e.n;
+        const regrow: Ability = { trigger: { k: "dawn" }, scope: "self", effect: { k: "heal", n, regrow: true } };
+        if (i >= 0) u.abilities[i] = regrow;
+        else u.abilities.push(regrow);
+        ctx.emit({ t: "gain", uid: u.uid, text: `Regrow ${n}` });
+      }
+      break;
+    case "regrowOvergrowth":
+      s.regrowOvergrowth = true;
+      break;
+    case "damageAll":
+      for (const u of [...s.heroes, ...s.enemies]) if (!over(s) && (s.heroes.includes(u) || s.enemies.includes(u))) damageUnit(ctx, u, e.n, { card });
+      break;
+    case "healToDamage": {
+      const hurt = s.heroes.reduce<Unit | undefined>((best, h) => (h.maxHp - h.hp > (best ? best.maxHp - best.hp : 0) ? h : best), undefined);
+      const healed = hurt ? heal(ctx, hurt, hurt.maxHp - hurt.hp, false) : 0;
+      if (healed > 0 && !over(s) && unit && s.enemies.includes(unit)) damageUnit(ctx, unit, healed, { card });
+      break;
+    }
+
+    // Thick
+    case "maxHpHit":
+      if (alive && s.enemies[0]) damageUnit(ctx, s.enemies[0], pctOf(unit.maxHp, e.pct), { card });
+      break;
+    case "shieldIfBig":
+      if (alive && unit.maxHp >= e.min) addShield(ctx, [unit], e.n);
+      break;
+    case "exhaustForMore":
+      if (!s.choice && s.hand.length) {
+        const effects = (level(card).effects ?? []).filter((f) => f.k !== "exhaustForMore");
+        s.choice = { k: "exhaust", name: cardName(card), card: { ...card }, effects, target: unit?.uid };
+      }
+      break;
+    case "gainedHit":
+      if (alive && s.maxHpGained > 0) damageUnit(ctx, unit, pctOf(s.maxHpGained, e.pct), { card });
+      break;
+    case "doubleMaxHp":
+      if (alive) buff(ctx, [unit], 0, unit.maxHp, true);
+      break;
+    case "massHit": {
+      const n = pctOf(
+        s.heroes.reduce((t, h) => t + h.maxHp, 0),
+        e.pct,
+      );
+      if (alive && n > 0) damageUnit(ctx, unit, n, { card });
+      break;
+    }
+
+    // Ward
+    case "skipAttack":
+      if (alive) {
+        unit.skipAttack = true;
+        ctx.emit({ t: "gain", uid: unit.uid, text: "Won't attack" });
+      }
+      break;
+    case "breakWard":
+      if (alive && unit.ward > 0) {
+        unit.ward--;
+        ctx.emit({ t: "hit", uid: unit.uid, amount: 0, blocked: 0, warded: true });
+        wardBroke(ctx, unit, 0);
+      }
+      break;
+    case "reforge":
+      if (alive) addStatus(ctx, unit, "ward", Math.min(e.max, Math.max(1, s.wardBreaksLast)));
+      break;
+    case "returnIfBroken":
+      if (alive) s.resolves.push({ card: card.uid, hero: unit.uid, round: s.round, free: !!e.free });
+      break;
+    case "watchful":
+      s.watchful = { shield: Math.max(e.shield, s.watchful?.shield ?? 0), round: s.watchful?.round ?? 0 };
+      break;
+    case "unyielding":
+      if (alive) {
+        unit.unyielding = true;
+        ctx.emit({ t: "gain", uid: unit.uid, text: "Unyielding" });
+      }
+      break;
+
+    // Yoke
+    case "swapLeft": {
+      const i = alive ? s.heroes.indexOf(unit) : -1;
+      if (i > 0) {
+        [s.heroes[i - 1], s.heroes[i]] = [s.heroes[i], s.heroes[i - 1]];
+        ctx.emit({ t: "move", uid: unit!.uid });
+      }
+      break;
+    }
+    case "perNeighbor": {
+      const n = alive ? spread(s, unit, "adjacent").length : 0;
+      if (n > 0) cardBuff(ctx, [unit!], e.atk * n, e.hp * n, true);
+      break;
+    }
+    case "shareLoad":
+      if (alive && unit.side === "hero") {
+        const group = spread(s, unit, "adjacent");
+        const each = Math.floor((unit.maxHp - unit.hp) / (group.length + 1));
+        let moved = 0;
+        for (const g of group) {
+          // Neighbors take their share of the wound, but it can't kill them.
+          const n = Math.min(each, g.hp - 1);
+          if (n <= 0) continue;
+          moved += n;
+          loseHp(ctx, g, n, 0);
+        }
+        if (moved > 0 && !over(s)) heal(ctx, unit, moved, false);
+        if (e.heal) for (const u of [unit, ...group]) if (!over(s) && s.heroes.includes(u)) heal(ctx, u, e.heal, false);
+      }
+      break;
+    case "borrowAttack": {
+      const left = alive ? s.heroes[s.heroes.indexOf(unit) - 1] : undefined;
+      const n = left ? pctOf(attackOf(s, left), e.pct) : 0;
+      if (n > 0) cardBuff(ctx, [unit!], n, 0, true);
+      break;
+    }
+    case "harness":
+      s.harness = true;
+      break;
+    case "perYoke": {
+      const n = s.heroes.reduce((t, h) => t + h.abilities.filter((a) => a.yoke).length, 0);
+      if (n > 0) cardBuff(ctx, [...s.heroes], e.atk * n, e.hp * n, false);
+      break;
+    }
+    case "absorbRight": {
+      const i = alive ? s.heroes.indexOf(unit) : -1;
+      const right = i >= 0 ? s.heroes[i + 1] : undefined;
+      if (!right || !unit) break;
+      // The absorbed hero's equipment, and the abilities that came with it, move over; its own abilities go with it.
+      const gear = new Set(right.equipment.map((c) => c.uid));
+      unit.equipment.push(...right.equipment);
+      unit.abilities.push(...right.abilities.filter((a) => a.from !== undefined && gear.has(a.from)));
+      unit.ward += right.ward;
+      leaving(ctx, right);
+      s.heroes = s.heroes.filter((h) => h !== right);
+      s.exhaust.push(right.card!);
+      ctx.emit({ t: "leave", uids: [right.uid] });
+      buff(ctx, [unit], right.attack, right.maxHp, true);
+      break;
+    }
   }
 }
 

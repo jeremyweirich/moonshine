@@ -85,7 +85,7 @@ export function UnitView({ unit, fx = {}, order, incoming, dies, glow, hover, dr
             {unit.attack > 0 || !unit.goblin ? (
               <span className="atk">
                 <StatIcon kind="attack" />
-                {unit.chill > 0 ? Math.max(0, unit.attack - unit.chill) : unit.attack}
+                {unit.strike ?? (unit.chill > 0 ? Math.max(0, unit.attack - unit.chill) : unit.attack)}
                 {unit.attacks > 1 && <small>×{unit.attacks}</small>}
               </span>
             ) : (

@@ -58,9 +58,13 @@ describe("card design structure", () => {
     const ox = newRun(1, "ox");
     expect(offerPool(ox, "standard").some((c) => c.pool === "dawn")).toBe(true);
     expect(offerPool(newRun(1, "rat"), "standard").some((c) => c.pool === "dawn")).toBe(false);
-    // Only designed cards are offered: no starter cards, no nightmares.
-    expect(offerPool(ox, "standard").every((c) => c.pool === "dawn")).toBe(true);
-    expect(offerPool(ox, "hero").map((c) => c.id)).toEqual(["earlyBird", "ironhoof", "harvestCaller", "crowConductor"]);
+    // Only designed cards are offered: Ox's built pools and its Yoke signature, no starter cards, no nightmares.
+    expect(new Set(offerPool(ox, "standard").map((c) => c.pool))).toEqual(new Set(["dawn", "healing", "thick", "ward", "yoke"]));
+    expect(
+      offerPool(ox, "hero")
+        .filter((c) => c.pool === "dawn")
+        .map((c) => c.id),
+    ).toEqual(["earlyBird", "ironhoof", "harvestCaller", "crowConductor"]);
   });
 
   it("a unique card isn't offered once you own it", () => {
@@ -247,7 +251,10 @@ describe("Dawn", () => {
     run = wearGear(run, hay.uid, ox.uid);
     const deck = run.deck.filter((c) => c.id === "ox" || c.id === "morningHay");
     let s = fight([bossAt(9)], [...deck, ...filler(8)]);
-    s = placeHeroes(s, s.hand.find((c) => c.id === "ox")!);
+    s = placeHeroes(
+      s,
+      s.hand.find((c) => c.id === "ox")!,
+    );
     s = daybreak(s);
     // Ox +1/+2 to itself, then the hay's +1/+1.
     expect(stats(s)[0]).toEqual([3 + 2, 10 + 3]);

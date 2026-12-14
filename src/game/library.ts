@@ -77,7 +77,9 @@ function entries(cards: CardDef[], shape: Shape | null): Entry[] {
         const have = cards.filter((c) => c.category === category && c.rarity === rarity).length;
         for (let i = have; i < want; i++) slots.push({ category, rarity });
       }
-  const all: Entry[] = [...cards.map((card) => ({ card })), ...slots.map((slot) => ({ slot }))];
+  // A pool may split its rarities differently from the shape: once it has all its cards, it has no empty slots.
+  const open = shape ? slots.slice(0, Math.max(0, shapeTotal(shape) - cards.length)) : [];
+  const all: Entry[] = [...cards.map((card) => ({ card })), ...open.map((slot) => ({ slot }))];
   // Array sort is stable, so cards keep their data order and come before slots of the same kind.
   return all.sort((a, b) => order("card" in a ? a.card : a.slot) - order("card" in b ? b.card : b.slot));
 }
@@ -94,8 +96,9 @@ export function allSections(): LibrarySection[] {
   for (const s of BEAST_KINDS) {
     const playable = SPIRITS.find((x) => x.kind === s)!.playable;
     out.push(section(`base:${s}`, "base", `${spiritName(s)} base`, [s], playable, baseCards(s), BASE));
-    const sig = signaturePool(s);
-    out.push(section(`signature:${s}`, "signature", `${SPIRIT_SIGNATURES[s]} (${spiritName(s)} signature)`, [s], false, ALL_CARDS.filter((c) => c.pool === sig), SIGNATURE));
+    const sig = ALL_CARDS.filter((c) => c.pool === signaturePool(s));
+    // A playable spirit is offered its signature cards as soon as there are any.
+    out.push(section(`signature:${s}`, "signature", `${SPIRIT_SIGNATURES[s]} (${spiritName(s)} signature)`, [s], playable && sig.length > 0, sig, SIGNATURE));
   }
   for (const m of MECHANIC_KEYS) {
     const spirits = BEAST_KINDS.filter((s) => SPIRIT_MECHANICS[s].includes(m));

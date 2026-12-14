@@ -28,6 +28,13 @@ describe("card library", () => {
     expect([poison.built, poison.total, slotsOf(poison.entries), poison.live]).toEqual([0, 20, 20, false]);
   });
 
+  it("a finished pool has no empty slots, even with a rarity split unlike the shape", () => {
+    for (const key of ["healing", "thick", "ward", "signature:ox"]) {
+      const sec = allSections().find((x) => x.key === key)!;
+      expect([sec.built, sec.total, sec.entries.filter((e) => "slot" in e).length], key).toEqual([20, 20, 0]);
+    }
+  });
+
   it("orders entries by category, then rarity", () => {
     const dawn = allSections().find((s) => s.key === "dawn")!;
     const cats = dawn.entries.map((e) => ("card" in e ? e.card.category : e.slot.category));
@@ -50,7 +57,14 @@ describe("card library", () => {
     expect(cardsOf(heroes[0].entries)).toEqual(["harvestCaller", "crowConductor"]);
     const built = view({ status: "built" });
     expect(built.every((s) => s.entries.every((e) => "card" in e))).toBe(true);
-    expect(built.map((s) => s.key)).toEqual([...BEAST_KINDS.map((k) => `base:${k}`), "dawn", "nightmare"]);
+    expect(built.map((s) => s.key)).toEqual([
+      ...BEAST_KINDS.flatMap((k) => (k === "ox" ? ["base:ox", "signature:ox"] : [`base:${k}`])),
+      "healing",
+      "thick",
+      "ward",
+      "dawn",
+      "nightmare",
+    ]);
     expect(view({ status: "wip", pool: "dawn" })).toEqual([]);
   });
 });

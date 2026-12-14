@@ -55,6 +55,7 @@ export function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void 
           )}
           <p>
             Attack <b>{unit.attack}</b>
+            {unit.strike !== undefined && <> (hits for <b>{unit.strike}</b>)</>}
             {unit.attacks > 1 && <> × {unit.attacks}</>} · HP <b>{unit.hp}</b>/{unit.maxHp}
             {unit.shield > 0 && (
               <>

@@ -26,6 +26,7 @@ import {
   eventRemove,
   eventTake,
   eventUpgrade,
+  fightChoose,
   fightEndTurn,
   fightPlay,
   bossReward,
@@ -194,6 +195,7 @@ function Game() {
             onSpeed={cycleSpeed}
             onPlay={(uid: number, t: PlayTarget) => apply(fightPlay(run, uid, t))}
             onEndTurn={() => apply(fightEndTurn(run))}
+            onChoose={(uid: number | null) => apply(fightChoose(run, uid))}
             onCard={(card) => open({ k: "card", card })}
             onUnit={(unit) => open({ k: "unit", unit })}
             onHorizon={setHorizon}

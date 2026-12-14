@@ -8,22 +8,33 @@ export type Element = "wood" | "fire" | "earth" | "metal" | "water";
 /** What a card is dropped on. Hero cards ignore this: they go into a gap in the hero row. */
 export type TargetKind = "none" | "enemy" | "ally" | "any";
 
+/**
+ * Who a card's effect lands on, relative to its target ally: `all` every ally, `adjacent` the target's neighbors
+ * (not the target), `withRight` / `withLeft` the target and that neighbor. Unset: the target.
+ */
+export type Spread = "all" | "adjacent" | "withRight" | "withLeft";
+
 export type Effect =
-  | { k: "damage"; n: number }
-  | { k: "shield"; n: number }
+  /** `ifWard`: this much more if any ally has Ward. */
+  | { k: "damage"; n: number; ifWard?: number }
+  | { k: "shield"; n: number; to?: Spread }
   /** `times` times over (default 1); `x`: X times, plus `times`. */
-  | { k: "buff"; atk: number; hp: number; times?: number; x?: boolean }
-  /** Restores HP up to max HP. Overgrowth: half the healing past max HP (rounded down) raises max HP. */
-  | { k: "heal"; n: number; overgrowth?: boolean }
+  | { k: "buff"; atk: number; hp: number; times?: number; x?: boolean; to?: Spread }
+  /**
+   * Restores HP up to max HP. Overgrowth: half the healing past max HP (rounded down) raises max HP.
+   * `perHealing`: once more for each other Healing card played this turn.
+   */
+  | { k: "heal"; n: number; overgrowth?: boolean; to?: Spread; perHealing?: boolean }
   /** Ward stacks: each negates one whole hit. `leftmost`: goes to your leftmost hero instead of the target. */
-  | { k: "ward"; n: number; leftmost?: boolean }
+  | { k: "ward"; n: number; leftmost?: boolean; to?: Spread }
   | { k: "chill"; n: number }
   | { k: "poison"; n: number }
   /** Moves the target enemy n places to the left (toward the front). */
   | { k: "push"; n: number }
   /** The next card you play is copied: its effects resolve again on the same target. */
   | { k: "echo" }
-  | { k: "attackNow" }
+  /** The target attacks now, `times` times; `heft`: dealing its max HP. */
+  | { k: "attackNow"; times?: number; heft?: boolean }
   /** `discount`: the drawn cards cost that much less until played. */
   | { k: "draw"; n: number; discount?: number }
   | { k: "gainAction"; n: number }
@@ -38,32 +49,154 @@ export type Effect =
   /** n damage to the target for each Dawn effect this turn. */
   | { k: "damagePerDawn"; n: number }
   /** For the rest of the fight, Dawn effects also trigger at Dusk. */
-  | { k: "duskDawn" };
+  | { k: "duskDawn" }
+  // Healing
+  /** Regrow X: the hero heals X at each Dawn this fight (a Dawn effect; more Regrow adds to it). */
+  | { k: "regrow"; n: number; to?: Spread }
+  /** For the rest of the fight, Regrow healing has Overgrowth. */
+  | { k: "regrowOvergrowth" }
+  /** n damage to every unit, heroes included. */
+  | { k: "damageAll"; n: number }
+  /** Fully heals the ally missing the most HP, then deals the amount healed to the target enemy. */
+  | { k: "healToDamage" }
+  // Thick
+  /** Damage to the leftmost enemy: `pct` of the target ally's max HP. */
+  | { k: "maxHpHit"; pct: number }
+  /** If the target has at least `min` max HP, it gains Shield equal to `n`. */
+  | { k: "shieldIfBig"; n: number; min: number }
+  /** You may exhaust a card from your hand to resolve this card's other effects again. */
+  | { k: "exhaustForMore" }
+  /** Damage to the target: `pct` of the max HP your heroes gained this turn. */
+  | { k: "gainedHit"; pct: number }
+  /** The target's max HP doubles. */
+  | { k: "doubleMaxHp" }
+  /** Damage to the target: `pct` of your heroes' max HP added up. */
+  | { k: "massHit"; pct: number }
+  // Ward
+  /** The target doesn't attack this round. */
+  | { k: "skipAttack" }
+  /** The target's Ward breaks (one stack). */
+  | { k: "breakWard" }
+  /** Ward for each of your Wards that broke last round, at least 1 and at most `max`. */
+  | { k: "reforge"; max: number }
+  /** If the Ward just given breaks this round, this card returns to your hand (`free`: costing 0). */
+  | { k: "returnIfBroken"; free?: boolean }
+  /** For the rest of the fight, the first Ward of yours that breaks each round draws a card next turn (and gives `shield`). */
+  | { k: "watchful"; shield: number }
+  /** This round the target's Ward doesn't break: it negates every hit. */
+  | { k: "unyielding" }
+  // Yoke
+  /** The target swaps places with the ally to its left. */
+  | { k: "swapLeft" }
+  /** +atk/+hp for each ally next to the target. */
+  | { k: "perNeighbor"; atk: number; hp: number }
+  /** Spreads the target's missing HP evenly over it and its neighbors, then heals each of them `heal`. */
+  | { k: "shareLoad"; heal: number }
+  /** The target gains `pct` of the attack of the ally to its left. */
+  | { k: "borrowAttack"; pct: number }
+  /** For the rest of the fight, buffs a hero gets from cards are also given to its neighbors. */
+  | { k: "harness" }
+  /** Every ally gets +atk/+hp for each Yoke ability on your heroes and their equipment. */
+  | { k: "perYoke"; atk: number; hp: number }
+  /** The target absorbs the ally to its right: its attack, max HP and equipment. That hero goes to exhaust. */
+  | { k: "absorbRight" };
 
 /**
  * dawn: start of each player turn (and whenever something triggers Dawn effects).
  * dawnEffect: after each of your Dawn effects. passive: always on while the unit is on the board.
+ * Some triggers come with an amount (healed, damage negated, max HP or Shield gained) that effects can scale with,
+ * and a unit they're about ("it": the ally healed or whose Ward broke; "attacker": who hit the broken Ward).
  */
-export type Trigger = { k: "dawn" } | { k: "dawnEffect" } | { k: "onAttack" } | { k: "everyNCards"; n: number } | { k: "passive" };
-/** left / adjacent: the ally to the left, or both neighbours (not itself). */
-export type Scope = "self" | "selfAndAdjacent" | "allAllies" | "left" | "adjacent" | "weakestEnemy";
+export type Trigger =
+  | { k: "dawn" }
+  | { k: "dawnEffect" }
+  | { k: "onAttack" }
+  | { k: "everyNCards"; n: number }
+  | { k: "passive" }
+  /** This hero is healed. `hurt`: only if it wasn't at full HP. */
+  | { k: "healed"; hurt?: boolean }
+  /** Any of your heroes is healed (this one included). */
+  | { k: "allyHealed" }
+  /** This hero is played onto the board. */
+  | { k: "enter" }
+  /** One of this hero's Ward stacks breaks (negates a hit). */
+  | { k: "wardBreak" }
+  /** One of your heroes' Ward stacks breaks. */
+  | { k: "allyWardBreak" }
+  | { k: "gainMaxHp" }
+  | { k: "gainShield" }
+  /** After this hero's attack has landed. */
+  | { k: "afterAttack" }
+  /** The ally to the left attacks (each hit). */
+  | { k: "leftAttacks" }
+  /** The ally to the left dies or is replaced. */
+  | { k: "leftLeaves" }
+  /** At cleanup, before Shield expires. */
+  | { k: "cleanup" };
+/**
+ * left / right / adjacent: neighbours (not itself). it: the unit the trigger is about.
+ * frontEnemy / secondEnemy: the first or second enemy in the row. attacker: who hit a broken Ward.
+ */
+export type Scope =
+  "self" | "selfAndAdjacent" | "allAllies" | "left" | "right" | "adjacent" | "it" | "weakestEnemy" | "allEnemies" | "frontEnemy" | "secondEnemy" | "attacker";
 export type AbilityEffect =
   | { k: "buff"; atk: number; hp: number }
-  | { k: "shield"; n: number }
-  | { k: "damage"; n: number }
-  /** `fresh`: only if it hasn't attacked this turn. */
-  | { k: "attack"; fresh?: boolean }
+  /** `pct`: that share of the trigger's amount instead of n (rounded down). */
+  | { k: "shield"; n: number; pct?: number }
+  /** `pct` of the trigger's amount (`of: "amount"`) or of this hero's attack (`of: "attack"`) instead of n. */
+  | { k: "damage"; n: number; pct?: number; of?: "amount" | "attack" }
+  /** `fresh`: only if it hasn't attacked this turn. `times`: attacks that many times. */
+  | { k: "attack"; fresh?: boolean; times?: number }
   | { k: "triggerDawn" }
-  /** Passive: your Dawn effects trigger one more time. */
+  /** `regrow`: this is Regrow (a Dawn heal on itself; more Regrow adds to it). */
+  | { k: "heal"; n: number; regrow?: boolean }
+  /** `ifNone`: only if it has no Ward. `everyOther`: only on even rounds. */
+  | { k: "ward"; n: number; ifNone?: boolean; everyOther?: boolean }
+  /** Gains attack: `pct` of the trigger's amount (rounded down). */
+  | { k: "attackFromAmount"; pct: number }
+  /** Gains max HP and takes damage (Bloodroot Talisman). */
+  | { k: "growAndHurt"; hp: number; dmg: number }
+  /** Gains `pct` of the departed ally's attack and max HP. */
+  | { k: "inherit"; pct: number }
+  /** Gains max HP: `pct` of its unspent Shield. */
+  | { k: "shieldToMaxHp"; pct: number }
+  // Passives
+  /** Your Dawn effects trigger one more time. */
   | { k: "dawnEcho" }
-  /** Passive: half of each hit on the scoped ally (rounded down) goes to this unit instead. */
-  | { k: "shareDamage" };
+  /** Half of each hit on the scoped ally (rounded down) goes to this unit instead. */
+  | { k: "shareDamage" }
+  /** Heals on this hero also heal the scoped ally by as much. */
+  | { k: "shareHealing" }
+  /** Cards that target this hero are copied on the scoped ally. */
+  | { k: "twin" }
+  /** Heft: its attacks deal its max HP instead of its attack. */
+  | { k: "heft" }
+  /** Its attacks deal its Shield instead of its attack. */
+  | { k: "shieldStrike" }
+  /** Its attacks deal `pct` of its max HP more. */
+  | { k: "maxHpBonus"; pct: number }
+  /** While it has Ward, its attacks deal `pct` more. */
+  | { k: "wardPower"; pct: number }
+  /** Its Ward ignores hits under n damage. */
+  | { k: "wardMin"; n: number }
+  /** All healing it receives has Overgrowth. */
+  | { k: "overgrowAll" }
+  /** The scoped ally has +n attack. `whileLeft`: only while this hero has an ally to its left. */
+  | { k: "aura"; n: number; whileLeft?: boolean }
+  /** Whenever an ally gains max HP, it gains `pct` more. */
+  | { k: "maxHpMult"; pct: number }
+  /** Whenever this hero gains max HP from a card, it gains n more. */
+  | { k: "cardMaxHp"; n: number }
+  /** It has every Yoke ability of the allies next to it (left and right stay relative to it). */
+  | { k: "starbound" };
 export interface Ability {
   trigger: Trigger;
   scope: Scope;
   effect: AbilityEffect;
   /** A Yoke ability (it names a neighbor); its text starts "Yoke:". */
   yoke?: boolean;
+  /** Given by this equipment card (uid), so it moves with it. */
+  from?: number;
 }
 
 export interface HeroStats {
@@ -87,6 +220,8 @@ export interface CardLevel {
   unplayable?: boolean;
   /** Stays in hand at the end of the turn. */
   keep?: boolean;
+  /** Only allies that have Ward, an ally to the left, or an ally to the right can be targeted. */
+  needs?: "ward" | "left" | "right";
 }
 
 export interface CardDef {
@@ -215,6 +350,12 @@ export interface Unit {
   counter: number;
   /** Has attacked since the start of this round. */
   attacked: boolean;
+  /** Doesn't attack in this round's battle (Brace). */
+  skipAttack?: boolean;
+  /** This round its Ward negates every hit without breaking (Unyielding). */
+  unyielding?: boolean;
+  /** For the view: what its attacks deal now (Heft, auras, …), if not its attack. */
+  strike?: number;
   // Enemies
   boss?: boolean;
   goblin?: boolean;
@@ -283,6 +424,33 @@ export interface FightState {
   purse: number;
   /** Card ids of the spirit's pools, for bosses that hand out random cards (The Prankster). */
   pool: string[];
+  /** Card ids played this turn, in order. */
+  played: string[];
+  /** Max HP your heroes gained this turn (Avalanche). */
+  maxHpGained: number;
+  /** Your Wards that broke this round, and last round (Reforge). */
+  wardBreaks: number;
+  wardBreaksLast: number;
+  /** Fight-long effects of played cards. */
+  regrowOvergrowth?: boolean;
+  harness?: boolean;
+  /** Watchful Discipline: Shield it gives, and the round it last fired. */
+  watchful?: { shield: number; round: number };
+  /** Extra cards to draw at the start of the next turn. */
+  extraDraw: number;
+  /** Steel Resolve: cards that come back to hand if their hero's Ward breaks this round. */
+  resolves: { card: number; hero: number; round: number; free: boolean }[];
+  /** A choice the player must make before anything else (Trough Feast: a card to exhaust, or none). */
+  choice?: Choice;
+}
+
+/** A pending choice: exhaust a card from hand to resolve these effects again (on the same target), or skip. */
+export interface Choice {
+  k: "exhaust";
+  name: string;
+  card: CardInst;
+  effects: Effect[];
+  target?: number;
 }
 
 export interface Watcher {
@@ -294,11 +462,7 @@ export interface Watcher {
 }
 
 /** Where a card is dropped. */
-export type PlayTarget =
-  | { k: "none" }
-  | { k: "unit"; uid: number }
-  | { k: "gap"; index: number }
-  | { k: "replace"; uid: number };
+export type PlayTarget = { k: "none" } | { k: "unit"; uid: number } | { k: "gap"; index: number } | { k: "replace"; uid: number };
 
 export type Phase = "start" | "player" | "dusk" | "hero" | "enemy" | "end";
 
@@ -346,6 +510,7 @@ export interface FightView {
   watchers: Watcher[];
   duskDawn: boolean;
   echo: number;
+  choice?: Choice;
 }
 
 export interface Step {

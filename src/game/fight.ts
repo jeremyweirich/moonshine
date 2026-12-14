@@ -417,8 +417,9 @@ function sharerOf(s: FightState, u: Unit): Unit | undefined {
 const wardMin = (s: FightState, u: Unit) => Math.max(1, ...abilitiesOf(s, u).map((a) => (a.effect.k === "wardMin" ? a.effect.n : 0)));
 
 /**
- * A hit: Ward negates it whole (one stack), else a Yoke sharer takes half (rounded down) as its own hit,
- * then Shield absorbs point for point, then HP. `shared`: this hit is already a shared half, so it isn't shared again.
+ * A hit: Ward negates it whole (one stack), else Shield absorbs point for point. A Yoke sharer then takes half
+ * (rounded down) of what got through, as its own hit, and the rest comes off HP.
+ * `shared`: this hit is already a shared half, so it isn't shared again.
  */
 export function damageUnit(ctx: Ctx, u: Unit, amount: number, src?: DamageSource, shared = false) {
   const s = ctx.s;
@@ -430,12 +431,12 @@ export function damageUnit(ctx: Ctx, u: Unit, amount: number, src?: DamageSource
     if (!u.unyielding) wardBroke(ctx, u, amount, src?.unit);
     return;
   }
-  const sharer = shared ? undefined : sharerOf(s, u);
-  const half = sharer ? Math.floor(amount / 2) : 0;
-  amount -= half;
   const blocked = Math.min(u.shield, amount);
   u.shield -= blocked;
-  loseHp(ctx, u, amount - blocked, blocked, src);
+  const through = amount - blocked;
+  const sharer = shared ? undefined : sharerOf(s, u);
+  const half = sharer ? Math.floor(through / 2) : 0;
+  loseHp(ctx, u, through - half, blocked, src);
   if (sharer && half > 0 && !over(s) && s.heroes.includes(sharer)) damageUnit(ctx, sharer, half, undefined, true);
 }
 
@@ -726,8 +727,8 @@ function addShield(ctx: Ctx, units: Unit[], n: number) {
 }
 
 /**
- * Heals up to max HP and returns the HP restored. Overgrowth (or Banyan Crown): half the excess (rounded down)
- * raises max HP only, leaving room for the next heal. Then "when healed" abilities, Nurse Cow's share, and
+ * Heals up to max HP and returns the HP restored. Overgrowth (or Banyan Crown): the excess (times
+ * `TUNING.overgrowth`, rounded down) raises max HP only, leaving room for the next heal. Then "when healed" abilities, Nurse Cow's share, and
  * "when an ally is healed" abilities of every hero.
  */
 export function heal(ctx: Ctx, u: Unit, n: number, overgrowth: boolean): number {
@@ -735,7 +736,7 @@ export function heal(ctx: Ctx, u: Unit, n: number, overgrowth: boolean): number 
   if (u.side === "hero" && abilitiesOf(s, u).some((a) => a.effect.k === "overgrowAll")) overgrowth = true;
   const hurt = u.hp < u.maxHp;
   const amount = Math.max(0, Math.min(n, u.maxHp - u.hp));
-  const excess = overgrowth ? Math.floor((n - amount) / 2) : 0;
+  const excess = overgrowth ? Math.floor((n - amount) * TUNING.overgrowth) : 0;
   u.hp += amount;
   const grew = excess > 0 ? grow(s, u, excess, false, false) : 0;
   ctx.emit({ t: "heal", uid: u.uid, amount, grow: grew });

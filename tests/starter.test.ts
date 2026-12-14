@@ -106,6 +106,20 @@ describe("Ox's Yoke", () => {
     expect(t.heroes[1].hp).toBe(oxBefore + 2);
   });
 
+  it("only shares what gets past the ally's Shield", () => {
+    const brute = placeHeroes(versus("brute"), card("knight"), card("ox", true)).enemies[0].attack;
+    for (const shield of [brute, brute - 3]) {
+      let s = placeHeroes(versus("brute"), card("knight"), card("ox", true));
+      s = { ...s, heroes: [{ ...s.heroes[0], shield }, s.heroes[1]] };
+      const [knight, ox] = s.heroes;
+      s = endTurn(s).state;
+      const through = brute - shield;
+      expect(s.heroes[1].hp, `shield ${shield}`).toBe(ox.hp - Math.floor(through / 2) + 2);
+      // The Knight gets +1/+1 when it attacks.
+      expect(s.heroes[0].hp, `shield ${shield}`).toBe(knight.hp + 1 - (through - Math.floor(through / 2)));
+    }
+  });
+
   it("is in the damage preview", () => {
     const s = placeHeroes(versus("brute"), card("knight"), card("ox", true));
     const p = previewBattle(s);
@@ -149,14 +163,14 @@ describe("Chill and Poison", () => {
 });
 
 describe("Heal and Overgrowth", () => {
-  it("heals up to max HP; Overgrowth turns half the excess into max HP only", () => {
+  it("heals up to max HP; Overgrowth turns the excess into max HP only", () => {
     let s = placeHeroes(fight(), card("knight"));
     s = { ...s, heroes: [{ ...s.heroes[0], hp: 4 }] };
     s = cast(s, card("moonHerb", true), on(s.heroes[0]));
-    // 8 healing, 2 missing: 6 over, so +3 max HP; current HP stops at the old max.
-    expect([s.heroes[0].hp, s.heroes[0].maxHp]).toEqual([6, 9]);
+    // 8 healing, 2 missing: 6 over, so +6 max HP; current HP stops at the old max.
+    expect([s.heroes[0].hp, s.heroes[0].maxHp]).toEqual([6, 12]);
     s = cast(s, card("moonHerb"), on(s.heroes[0]));
-    expect([s.heroes[0].hp, s.heroes[0].maxHp]).toEqual([9, 10]);
+    expect([s.heroes[0].hp, s.heroes[0].maxHp]).toEqual([11, 12]);
   });
 });
 

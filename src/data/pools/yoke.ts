@@ -30,8 +30,8 @@ export const YOKE_POOL: CardDef[] = [
   ]),
 
   // Actions
-  card("sideBySide", "Side by Side", "common", { cost: 1, target: "ally", effects: [{ k: "buff", atk: 1, hp: 2, to: "withRight" }] }, {
-    effects: [{ k: "buff", atk: 2, hp: 3, to: "withRight" }],
+  card("sideBySide", "Side by Side", "common", { cost: 1, target: "ally", effects: [{ k: "buff", atk: 2, hp: 4, to: "withRight" }] }, {
+    effects: [{ k: "buff", atk: 4, hp: 6, to: "withRight" }],
   }),
   card("teamPull", "Team Pull", "common", { cost: 1, target: "ally", effects: [{ k: "shield", n: 4, to: "withLeft" }] }, { effects: [{ k: "shield", n: 6, to: "withLeft" }] }),
   card("hitchUp", "Hitch Up", "common", { cost: 1, target: "ally", effects: [grant(yoke("passive", "left", { k: "shareDamage" }))] }, {

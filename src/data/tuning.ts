@@ -15,6 +15,8 @@ export const TUNING = {
   islandHp: [1, 1.6, 2.3],
   /** Every enemy's HP (not the goblin's) is multiplied by this on top of the island scaling. */
   enemyHp: 3,
+  /** Overgrowth: the share of healing past max HP that becomes max HP. */
+  overgrowth: 1,
 
   /** Gold for winning a fight. */
   fightGold: [50, 75, 110],

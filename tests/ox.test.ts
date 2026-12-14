@@ -42,9 +42,11 @@ describe("Healing", () => {
     s.heroes[0].hp = 5;
     s = cast(s, "poultice", on(s, 0));
     expect(hp(s, 0)).toEqual([11, 11]);
-    // At full HP: Overgrowth raises max HP, but it wasn't hurt, so no extra point.
+    expect(s.heroes[0].attack).toBe(3);
+    // At full HP: Overgrowth turns all 5 into max HP, but it wasn't hurt, so no +1/+1.
     s = cast(s, "poultice", on(s, 0));
-    expect(hp(s, 0)).toEqual([11, 13]);
+    expect(hp(s, 0)).toEqual([11, 16]);
+    expect(s.heroes[0].attack).toBe(3);
     const before = s.enemies[0].hp;
     s.heroes[1].hp = 1;
     s = cast(s, "mend", on(s, 1));
@@ -58,7 +60,7 @@ describe("Healing", () => {
     s = cast(s, "poultice", on(s, 2));
     // Herbalist healed (+1/+1), Willow heals the Knight for 1 (+1/+1 from Herbalist), and Willow's heal doesn't set her off again.
     expect([s.heroes[0].attack, s.heroes[0].hp]).toEqual([4, 3]);
-    expect([s.heroes[2].attack, s.heroes[2].hp, s.heroes[2].maxHp]).toEqual([6, 6, 6]);
+    expect([s.heroes[2].attack, s.heroes[2].hp, s.heroes[2].maxHp]).toEqual([6, 6, 7]);
   });
 
   it("Regrow stacks into one Dawn heal, and Evergreen gives it Overgrowth", () => {
@@ -71,8 +73,8 @@ describe("Healing", () => {
     expect(hp(s, 0)).toEqual([6, 6]);
     s = cast(s, "evergreen");
     s = turn(s);
-    // Regrow 8 at full HP: half the excess, 4, goes to max HP.
-    expect(hp(s, 0)).toEqual([6, 10]);
+    // Regrow 8 at full HP: all of it goes to max HP.
+    expect(hp(s, 0)).toEqual([6, 14]);
   });
 
   it("Spring Rain repeats for each other Healing card played this turn", () => {
@@ -110,8 +112,8 @@ describe("Healing", () => {
     s.heroes[0].hp = 25;
     const before = s.enemies[0].hp;
     s = cast(s, "springShower+");
-    // 1 healed, 4 past max HP: +2 max HP. Briar Charm: half of 1, rounded down.
-    expect(hp(s, 0)).toEqual([26, 28]);
+    // 1 healed, 4 past max HP: +4 max HP. Briar Charm: half of 1, rounded down.
+    expect(hp(s, 0)).toEqual([26, 30]);
     expect(s.enemies[0].hp).toBe(before);
     s.heroes[0].hp = 10;
     s = cast(s, "springShower+");
@@ -442,14 +444,14 @@ describe("Yoke", () => {
   it("Side by Side, Team Pull, Close Ranks, Borrowed Strength", () => {
     let s = setup(["squire", "knight", "squire"]);
     s = cast(s, "sideBySide", on(s, 0));
-    expect(s.heroes.map((h) => h.attack)).toEqual([3, 4, 2]);
+    expect(s.heroes.map((h) => h.attack)).toEqual([4, 5, 2]);
     s = cast(s, "teamPull", on(s, 1));
     expect(s.heroes.map((h) => h.shield)).toEqual([4, 4, 0]);
     s = cast(s, "closeRanks", on(s, 1));
-    expect(s.heroes[1].attack).toBe(8);
+    expect(s.heroes[1].attack).toBe(9);
     expect(validTargets(s, c("borrowedStrength")).length).toBe(2);
     s = cast(s, "borrowedStrength+", on(s, 2));
-    expect(s.heroes[2].attack).toBe(10);
+    expect(s.heroes[2].attack).toBe(11);
   });
 
   it("Hitch Up shares the left ally's damage; Change Places swaps two heroes", () => {

@@ -8,7 +8,7 @@ const heal = (n: number, overgrowth = false) => ({ k: "heal", n, ...(overgrowth 
 
 export const HEALING_POOL: CardDef[] = [
   // Heroes
-  hero("sproutingCalf", "Sprouting Calf", "common", 1, "low/high", [ability({ k: "healed", hurt: true }, "self", { k: "buff", atk: 0, hp: 1 })]),
+  hero("sproutingCalf", "Sprouting Calf", "common", 1, "low/high", [ability({ k: "healed", hurt: true }, "self", { k: "buff", atk: 1, hp: 1 })]),
   hero("thornheartDruid", "Thornheart Druid", "uncommon", 1, "low/high", [
     [ability({ k: "healed", hurt: true }, "allEnemies", { k: "damage", n: 5 })],
     [ability({ k: "healed", hurt: true }, "allEnemies", { k: "damage", n: 8 })],

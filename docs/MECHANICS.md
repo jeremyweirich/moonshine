@@ -50,7 +50,7 @@ A spirit never meets its own merchant on a run ([EVENTS.md](EVENTS.md)).
 
 | Package | Group | Element | Spirits | Rules and design space |
 |---|---|---|---|---|
-| **Healing** | Elemental | Wood | Ox, Rabbit | **Heal X** restores HP, up to max HP. **Regrow X**: the hero heals X at each Dawn this fight. **Overgrowth** (on a heal): healing past max HP raises max HP by half the excess (round down). It raises only max HP, not current HP, so the new room is there for the next heal to fill; a heal-focused deck does best when its heals actually heal. Overgrowth never raises attack. Feeds Thick. |
+| **Healing** | Elemental | Wood | Ox, Rabbit | **Heal X** restores HP, up to max HP. **Regrow X**: the hero heals X at each Dawn this fight. **Overgrowth** (on a heal): healing past max HP raises max HP by the excess. It raises only max HP, not current HP, so the new room is there for the next heal to fill; a heal-focused deck does best when its heals actually heal. Overgrowth never raises attack. Feeds Thick. |
 | **Poison** | Elemental | Wood | Rat, Snake | At the end of the enemy phase, the enemy loses X HP, then Poison drops by 1. Rat's poison ripens in the Stash; Snake's layers with other debuffs. |
 | **Blast** | Elemental | Fire | Dragon, Rooster | Direct damage to any enemy. The targeted-burst package; deliberately weak at scaling on its own. |
 | **Burn** | Elemental | Fire | Dragon, Snake | Part of all Fire damage becomes Burn. The enemy takes Burn damage at the start of its phase, then Burn halves (round down). |

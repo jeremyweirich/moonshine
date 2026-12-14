@@ -388,3 +388,24 @@ export function TitleScreen({ onBegin }: { onBegin: () => void }) {
     </div>
   );
 }
+
+/**
+ * The first screen: browsers won't play sound until the page is touched, so one tap here starts the music
+ * (useMusic listens for it) and opens the title. It moves on at click, after the tap ends, so the tap can't
+ * also land on the title's Begin button.
+ */
+export function TapToStart({ onStart }: { onStart: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "`") onStart();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onStart]);
+  return (
+    <button className="title-screen tap-start" onClick={onStart} aria-label="Tap to start">
+      <span className="tap-name">Zodiac</span>
+      <span className="tap-hint">Tap anywhere</span>
+    </button>
+  );
+}

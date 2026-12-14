@@ -35,7 +35,7 @@ Played mostly on a phone: portrait, about 390×844, touch only. On desktop the s
 
 ## 2. Run structure
 
-1. Title screen, then spirit select (12 spirits; only Ox is playable so far).
+1. A tap-to-start screen (browsers only allow sound after a tap, so this lets the title play its music), the title screen, then spirit select (12 spirits; only Ox is playable so far).
 2. Island 1 (Sunset Isle): floors 1–4. Beating the floor 4 boss gives **+1 action per turn** for the rest of the run.
 3. Island 2 (Cloud Isle): floors 5–8. Beating the floor 8 boss gives **+1 card drawn per turn** for the rest of the run.
 4. Island 3 (Astral Isle): floors 9–12.

@@ -5,7 +5,7 @@ import { StatIcon } from "./components/art/Icons";
 import { IslandScene } from "./components/art/IslandScene";
 import { CardLibrary } from "./components/CardLibrary";
 import { ClassSelect } from "./components/ClassSelect";
-import { TitleScreen } from "./components/TitleScreen";
+import { TapToStart, TitleScreen } from "./components/TitleScreen";
 import { CardList, CardDetail, DebugPanel, DeckDialog, FightOver, GearDialog, Menu, UnitDetail } from "./components/Dialogs";
 import { FightScreen, type Pile } from "./components/FightScreen";
 import { useMusic } from "./components/useMusic";
@@ -56,8 +56,8 @@ function seedParam(): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-/** Before a run: the title, then the spirit select (and the card library, reached from it). */
-type Front = "title" | "select" | "library" | null;
+/** Before a run: tap to start (so the title has music), the title, then the spirit select (and the card library, reached from it). */
+type Front = "tap" | "title" | "select" | "library" | null;
 
 function loadSpeed(): number {
   const s = read("speed");
@@ -82,7 +82,7 @@ export function App() {
 }
 
 function Game() {
-  const [front, setFront] = useState<Front>("title");
+  const [front, setFront] = useState<Front>("tap");
   // The first run of the page uses `?seed=` if given; later ones are random.
   const [pendingSeed, setPendingSeed] = useState(seedParam);
   const [run, setRun] = useState<RunState>(() => newRun(pendingSeed ?? 1));
@@ -151,6 +151,7 @@ function Game() {
     write("music", !music);
   };
 
+  if (front === "tap") return <TapToStart onStart={() => setFront("title")} />;
   if (front === "title") return <TitleScreen onBegin={() => setFront("select")} />;
   if (front === "select") return <ClassSelect onBegin={startRun} onBack={() => setFront("title")} onLibrary={() => setFront("library")} />;
   if (front === "library")

@@ -265,6 +265,32 @@ describe("seeded runs", () => {
   });
 });
 
+describe("offer rarity", () => {
+  const rarities = (run: RunState) => run.event!.offers.map((o) => cardDef(o.card.id).rarity);
+
+  it("the floor 1 Recruit offers only common heroes", () => {
+    for (let seed = 1; seed < 30; seed++) {
+      const got = rarities(openKind(newRun(seed), "recruit"));
+      expect(got.length).toBeGreaterThan(0);
+      expect(new Set(got)).toEqual(new Set(["common"]));
+    }
+  });
+
+  it("island 1 never offers rares; island 3 does", () => {
+    const seen = (floor: number) => {
+      const out = new Set<string>();
+      for (let seed = 1; seed < 40; seed++)
+        for (const kind of ["recruit", "cardShop", "chest", "equipShop"] as EventKind[]) {
+          const run = { ...newRun(seed), floor };
+          for (const r of rarities(openKind(run, kind))) out.add(r);
+        }
+      return out;
+    };
+    for (const floor of [2, 3, 4]) expect(seen(floor).has("rare")).toBe(false);
+    expect(seen(9).has("rare")).toBe(true);
+  });
+});
+
 describe("floor 1 and blessings", () => {
   it("floor 1 is always Recruit, Chest and a Blessing", () => {
     for (let seed = 1; seed < 20; seed++) {

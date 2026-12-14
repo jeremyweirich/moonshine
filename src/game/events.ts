@@ -17,12 +17,15 @@ export function price(rarity: Rarity, rng: Rng): number {
   return rng.between(lo / step, hi / step) * step;
 }
 
-/** Up to n distinct cards from the pool, each rarity drawn with the island's weights. */
-export function pickCards(pool: CardDef[], n: number, island: number, rng: Rng): CardDef[] {
-  const left = pool.filter((c) => c.rarity !== "starter");
+/**
+ * Up to n distinct cards from the pool, each rarity drawn with the weights ([common, uncommon, rare]).
+ * A rarity weighted 0 is never offered, even if that leaves fewer than n cards.
+ */
+export function pickCards(pool: CardDef[], n: number, weights: readonly number[], rng: Rng): CardDef[] {
+  const left = pool.filter((c) => c.rarity !== "starter" && (weights[RARITIES.indexOf(c.rarity)] ?? 0) > 0);
   const out: CardDef[] = [];
   while (out.length < n && left.length) {
-    const rarity = RARITIES[rng.weighted(TUNING.rarityWeights[island - 1])];
+    const rarity = RARITIES[rng.weighted(weights)];
     const ofRarity = left.filter((c) => c.rarity === rarity);
     const choice = rng.pick(ofRarity.length ? ofRarity : left);
     out.push(choice);
@@ -45,10 +48,13 @@ export function offerPool(run: RunState, category: CardDef["category"]): CardDef
 export function openEvent(run: RunState, node: number, kind: EventKind, island: number): EventState {
   const rng = new Rng(run.rng);
   let defs: CardDef[] = [];
+  const weights = TUNING.rarityWeights[island - 1];
   // A hero you already have promoted can't get any better, so it isn't offered again.
-  if (kind === "recruit") defs = pickCards(offerPool(run, "hero").filter((h) => !run.deck.some((c) => c.id === h.id && c.up)), OFFERS_PER_EVENT, island, rng);
-  else if (kind === "cardShop" || kind === "chest") defs = pickCards(offerPool(run, "standard"), OFFERS_PER_EVENT, island, rng);
-  else if (kind === "equipShop") defs = pickCards(offerPool(run, "equipment"), OFFERS_PER_EVENT, island, rng);
+  if (kind === "recruit") {
+    const heroes = offerPool(run, "hero").filter((h) => !run.deck.some((c) => c.id === h.id && c.up));
+    defs = pickCards(heroes, OFFERS_PER_EVENT, run.floor === 1 ? TUNING.firstRecruitWeights : weights, rng);
+  } else if (kind === "cardShop" || kind === "chest") defs = pickCards(offerPool(run, "standard"), OFFERS_PER_EVENT, weights, rng);
+  else if (kind === "equipShop") defs = pickCards(offerPool(run, "equipment"), OFFERS_PER_EVENT, weights, rng);
   const shop = kind === "cardShop" || kind === "equipShop";
   const offers: Offer[] = defs.map((def) => ({
     card: { uid: run.nextUid++, id: def.id, up: false },

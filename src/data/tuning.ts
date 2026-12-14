@@ -39,12 +39,14 @@ export const TUNING = {
     rare: [75, 150],
   } as Record<string, [number, number]>,
   priceStep: 5,
-  /** Weights for [common, uncommon, rare] in shops, chests and recruits. */
+  /** Weights for [common, uncommon, rare] in shops, chests and recruits. A weight of 0 means never offered. */
   rarityWeights: [
-    [70, 25, 5],
+    [75, 25, 0],
     [45, 40, 15],
     [25, 45, 30],
   ],
+  /** The floor 1 Recruit offers only common heroes. */
+  firstRecruitWeights: [1, 0, 0],
 
   /** Placeholder blessings: each choice is just this much gold. */
   blessingGold: 50,

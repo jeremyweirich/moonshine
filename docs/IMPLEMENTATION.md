@@ -50,7 +50,7 @@ Match `jeremyweirich/spider` (and `muster`):
 ## 4. Art implementation
 
 - Fonts: IM Fell English has only old-style figures, so digits come from a lining serif (a digits-only `@font-face`); numbers in card text and badges use a bold sans.
-- Enemies, hero portraits and event emblems are shape lists painted by `src/components/art/paint.ts`; filters are shared from `ArtDefs`. Enemy art is in `enemyArt.ts` (every boss and boss minion has its own; an enemy without art gets a plain shadow), hero portraits in `heroArt.ts` (a hooded figure for heroes not drawn yet). Enemies have no flavor text, only rules (`ability`).
+- Enemies, hero portraits and event emblems are shape lists painted by `src/components/art/paint.ts`; filters are shared from `ArtDefs`. Enemy art is in `enemyArt.ts` and, for the bosses and their minions, `bossArt.ts` (merged into `ENEMY_ART`; an enemy without art gets a plain shadow), hero portraits in `heroArt.ts` (a hooded figure for heroes not drawn yet). Enemies have no flavor text, only rules (`ability`).
 - A starting hero whose card id is a spirit uses its `BeastMask` (data in `src/data/beasts.ts`).
 - Islands are `IslandScene`; in a fight the island's ground lines up with the hero row.
 - The title and spirit select follow the round 4 art direction (`docs/art/round4/`). Both are laid out against the real screen with 390×844 as the reference: on the title the sky and earth span the whole width, the bands keep their 6:3:1 share of the height, and the masks and word sit in a centered column; on the select screen the parchment fills the screen, and the grid's rows share whatever height the detail panel leaves. Safe-area insets are respected.

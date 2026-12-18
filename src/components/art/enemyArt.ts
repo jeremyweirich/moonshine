@@ -1,4 +1,5 @@
 import { BONE, circle, ellipse, GOLD, INK, onCircle, spike, type Art, type Part } from "./paint";
+import { BOSS_ART } from "./bossArt";
 
 // Nightmares: the enemies, painted on a 100×100 box, feet near y = 92, facing down toward the heroes.
 
@@ -127,38 +128,6 @@ const hound: Art = {
 };
 
 // ---------- bosses ----------
-
-const mawTeethTop: Part[] = [24, 32, 40, 48, 56, 64, 72].map((x) => ({ r: "bone", d: spike(x + 2, 47 + Math.abs(x + 2 - 50) * 0.18, x + 2, 56, 3.4) }) as Part);
-const mawTeethBottom: Part[] = [28, 36, 44, 52, 60, 68].map((x) => ({ r: "bone", d: spike(x + 2, 76 - Math.abs(x + 2 - 50) * 0.22, x + 2, 67, 3.2) }) as Part);
-const mawSpikes: Part[] = [-60, -36, -12, 12, 36, 60].map((deg) => {
-  const [x, y] = onCircle(50, 52, 40, deg);
-  const [tx, ty] = onCircle(50, 52, 52, deg);
-  return { r: "bone", c: "#C8A070", d: spike(x, y, tx, ty, 5) } as Part;
-});
-
-const duskmaw: Art = {
-  aura: "#FF8A3A",
-  anim: "breathe",
-  parts: [
-    ...mawSpikes,
-    { r: "body", c: "#4A2244", d: "M50 10C76 10 94 28 94 52C94 76 76 94 50 94C24 94 6 76 6 52C6 28 24 10 50 10Z" },
-    { r: "flat", c: "#6A2E50", op: 0.6, w: 0.6, d: "M22 30C30 18 44 16 52 18C40 22 30 28 22 30Z" },
-    // The mouth, with the setting sun inside.
-    { r: "dark", c: "#2A0A14", d: "M16 58C22 40 78 40 84 58C78 82 22 82 16 58Z" },
-    { r: "glow", c: "#FF8A2A", op: 0.85, d: "M22 58C28 46 72 46 78 58C72 76 28 76 22 58Z" },
-    { r: "glow", c: "#FFE2A0", d: circle(50, 64, 9) },
-    ...mawTeethTop,
-    ...mawTeethBottom,
-    { r: "line", w: 1.2, d: "M16 58C22 40 78 40 84 58C78 82 22 82 16 58Z" },
-    // Three eyes.
-    { r: "bone", d: eye(50, 28, 8, 5) },
-    { r: "bone", m: true, d: eye(31, 36, 5.5, 3.6) },
-    { r: "glow", c: "#FFB03A", d: circle(50, 27, 3.6) },
-    { r: "glow", c: "#FFB03A", m: true, d: circle(31, 35.4, 2.4) },
-    { r: "dark", d: slit(50, 27, 3.2) },
-    { r: "dark", m: true, d: slit(31, 35.4, 2.1) },
-  ],
-};
 
 const wyrm: Art = {
   aura: "#7AA0E0",
@@ -299,13 +268,11 @@ export const ENEMY_ART: Record<string, Art> = {
   shell,
   wisp,
   hound,
-  // Old island bosses' art, standing in until the new bosses get theirs.
-  pickpocket: imp,
-  hungryGhost: duskmaw,
   turningWyrm: wyrm,
   insomnia: voideye,
   calamity,
   goblin,
+  ...BOSS_ART,
 };
 
 /** Unknown enemies (new data before its art) get a plain shadow. */

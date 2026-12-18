@@ -11,7 +11,7 @@ import { FightScreen, type Pile } from "./components/FightScreen";
 import { useMusic } from "./components/useMusic";
 import { EndScreen, EventPanel, FloorScreen } from "./components/FloorScreen";
 import { FINAL_FLOOR, ISLANDS } from "./data/islands";
-import { MUSIC, type MusicCue, type Track } from "./data/music";
+import { floorCue, MUSIC, type MusicCue, type Track } from "./data/music";
 import { TUNING } from "./data/tuning";
 import { randomSeed } from "./game/rng";
 import {
@@ -23,6 +23,8 @@ import {
   debugSetHp,
   debugWin,
   eventBless,
+  eventPromote,
+  eventRefresh,
   eventRemove,
   eventTake,
   eventUpgrade,
@@ -34,7 +36,7 @@ import {
   newRun,
   nextFloor,
   openNode,
-  retryFight,
+  leaveLostFight,
   takeOffGear,
   wearGear,
   type RunResult,
@@ -145,16 +147,39 @@ function Game() {
   const theme = ISLANDS[island - 1];
   const sceneHorizon = run.screen === "fight" && horizon !== null ? `${horizon}px` : "66%";
   const fightOver = fight && !anim && fight.status !== "player";
-  const cue = front ? "title" : run.floor >= FINAL_FLOOR ? "final" : (`island${island}` as MusicCue);
+  const cue: MusicCue = front ? "title" : floorCue(run.floor);
   useMusic((jukebox ?? MUSIC[cue]).src, music || !!jukebox);
   const toggleMusic = () => {
     setMusic(!music);
     write("music", !music);
   };
 
+  // The menu without the run's parts (seed, debug, abandoning), for the screens before a run.
+  const frontMenu = dialogs.some((d) => d.k === "menu") && (
+    <Menu speedLabel={speedLabel(speed)} onSpeed={cycleSpeed} music={music} onMusic={toggleMusic} onClose={closeTop} />
+  );
+  const menuButton = (
+    <button className="front-menu" onClick={() => open({ k: "menu" })} aria-label="Menu">
+      ☰
+    </button>
+  );
   if (front === "tap") return <TapToStart onStart={() => setFront("title")} />;
-  if (front === "title") return <TitleScreen onBegin={() => setFront("select")} />;
-  if (front === "select") return <ClassSelect onBegin={startRun} onBack={() => setFront("title")} onLibrary={() => setFront("library")} />;
+  if (front === "title")
+    return (
+      <>
+        <TitleScreen onBegin={() => setFront("select")} />
+        {menuButton}
+        {frontMenu}
+      </>
+    );
+  if (front === "select")
+    return (
+      <>
+        <ClassSelect onBegin={startRun} onBack={() => setFront("title")} onLibrary={() => setFront("library")} />
+        {menuButton}
+        {frontMenu}
+      </>
+    );
   if (front === "library")
     return (
       <CardLibrary
@@ -180,7 +205,7 @@ function Game() {
           <StatIcon kind="heart" />
           {hp}
         </span>
-        <button onClick={() => open({ k: "deck" })}>Deck</button>
+        {run.screen === "fight" && <button onClick={() => open({ k: "deck" })}>Deck</button>}
         <button onClick={() => open({ k: "menu" })} aria-label="Menu">
           ☰
         </button>
@@ -223,10 +248,18 @@ function Game() {
         )}
       </main>
 
+      {run.screen !== "fight" && run.screen !== "end" && !dialogs.length && (
+        <button className="deck-fab" onClick={() => open({ k: "deck" })}>
+          Deck <b>{run.deck.length}</b>
+        </button>
+      )}
+
       {run.screen === "event" && run.event && (
         <EventPanel
           run={run}
           onTake={(i) => setRun(eventTake(run, i))}
+          onRefresh={() => setRun(eventRefresh(run))}
+          onPromote={(uid) => setRun(eventPromote(run, uid))}
           onBless={(i) => setRun(eventBless(run, i))}
           onUpgrade={(uid) => setRun(eventUpgrade(run, uid))}
           onRemove={(uid) => setRun(eventRemove(run, uid))}
@@ -236,7 +269,7 @@ function Game() {
       )}
 
       {fightOver && (
-        <FightOver fight={fight} reward={bossReward(run.floor)} onContinue={() => setRun(collectWin(run))} onRetry={() => apply(retryFight(run))} />
+        <FightOver fight={fight} reward={bossReward(run.floor)} onContinue={() => setRun(collectWin(run))} onLeave={() => setRun(leaveLostFight(run))} />
       )}
 
       {dialogs.map((d, i) => {
@@ -271,6 +304,15 @@ function Game() {
               setDebug(true);
               closeTop();
             }}
+            onAbandonFight={
+              fight && fight.status === "player"
+                ? () => {
+                    setAnim(null);
+                    setDialogs([]);
+                    setRun(leaveLostFight(run));
+                  }
+                : undefined
+            }
             onNewRun={() => {
               setAnim(null);
               setDialogs([]);

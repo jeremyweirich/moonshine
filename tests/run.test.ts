@@ -23,7 +23,10 @@ import {
   newRun,
   nextFloor,
   openNode,
-  retryFight,
+  leaveLostFight,
+  eventRefresh,
+  eventPromote,
+  heroSlots,
 } from "../src/game/run";
 import type { EventKind, RunState } from "../src/game/types";
 
@@ -47,14 +50,16 @@ describe("run setup", () => {
     expect(SPIRIT_CARDS.every((c) => run.deck.some((d) => d.id === c.id))).toBe(true);
   });
 
-  it("floors have 3 distinct events and a fight, with Recruit on floors 1 and 3 of each island", () => {
+  it("floors have 3 distinct events and a fight, with a hero event on floors 1 and 3 of each island", () => {
     const run = newRun(5);
+    // Island 1 recruits, island 2 has hero shops, island 3 a hero shop and then the golden promotion.
+    const heroEvents: Record<number, string> = { 1: "recruit", 3: "recruit", 5: "heroShop", 7: "heroShop", 9: "heroShop", 11: "promotion" };
     for (let floor = 1; floor <= 12; floor++) {
       const nodes = makeFloor(run, floor);
       const events = nodes.filter((n) => n.kind !== "fight").map((n) => n.kind);
       expect(nodes).toHaveLength(4);
       expect(new Set(events).size).toBe(3);
-      expect(events.includes("recruit")).toBe([1, 3].includes(((floor - 1) % 4) + 1));
+      for (const kind of ["recruit", "heroShop", "promotion"]) expect(events.includes(kind as EventKind), `floor ${floor} ${kind}`).toBe(heroEvents[floor] === kind);
     }
     expect(makeFloor(run, 13)).toEqual([{ kind: "fight", fightId: "final", done: false }]);
   });
@@ -131,6 +136,47 @@ describe("events", () => {
     run = eventTake(run, 0);
     run = eventTake(run, 1);
     expect(run.deck).toHaveLength(16);
+  });
+
+  it("the floor 1 recruit can't refresh; later ones swap their 3 heroes for 3 new ones, once", () => {
+    let run = openKind(newRun(2), "recruit");
+    expect(run.event!.refresh).toBeUndefined();
+    expect(eventRefresh(run)).toBe(run);
+    run = { ...newRun(2), floor: 3 };
+    run = openKind(run, "recruit");
+    const first = run.event!.offers.map((o) => o.card.id);
+    run = eventRefresh(run);
+    const second = run.event!.offers.map((o) => o.card.id);
+    expect(second.length).toBeGreaterThan(0);
+    for (const id of second) expect(first).not.toContain(id);
+    expect(eventRefresh(run)).toBe(run);
+    run = eventTake(run, 0);
+    expect(run.deck.some((c) => c.id === second[0])).toBe(true);
+  });
+
+  it("hero shops sell heroes at card prices, any number of them, with one free refresh", () => {
+    let run = debugAddGold(openKind({ ...newRun(2), floor: 5 }, "heroShop"), 1000);
+    expect(run.event!.offers.length).toBe(3);
+    for (const o of run.event!.offers) expect(o.price).toBeGreaterThanOrEqual(25);
+    const price = run.event!.offers[0].price + run.event!.offers[1].price;
+    run = eventTake(eventTake(run, 0), 1);
+    expect(run.gold).toBe(1000 - price);
+    run = eventRefresh(run);
+    expect(run.event!.offers.every((o) => !o.sold)).toBe(true);
+    expect(run.event!.refresh).toBe(false);
+  });
+
+  it("the golden promotion promotes a hero, or gives a promoted one another slot, once", () => {
+    let run = debugAddCard(newRun(2), "nurseCow", false);
+    const ox = run.deck.find((c) => c.id === "ox")!;
+    const cow = run.deck.find((c) => c.id === "nurseCow")!;
+    run = openKind(run, "promotion");
+    expect(heroSlots(ox)).toBe(2);
+    run = eventPromote(run, ox.uid);
+    expect(heroSlots(run.deck.find((c) => c.uid === ox.uid)!)).toBe(3);
+    expect(eventPromote(run, cow.uid)).toBe(run);
+    run = eventPromote(openKind(run, "promotion"), cow.uid);
+    expect(run.deck.find((c) => c.uid === cow.uid)!.up).toBe(true);
   });
 
   it("shops charge their price and refuse what you can't afford", () => {
@@ -211,7 +257,7 @@ describe("events", () => {
 });
 
 describe("losing and retrying", () => {
-  it("a loss restores the exact pre-fight snapshot, with the loss counted", () => {
+  it("a loss restores the exact pre-fight snapshot, with the loss counted, and goes back to the floor", () => {
     let run = debugAddGold(newRun(9), 37);
     const before = structuredClone(run);
     const entered = openNode(run, fightIndex(run));
@@ -220,13 +266,24 @@ describe("losing and retrying", () => {
     // Play nothing, so the enemies hit the player until HP runs out (or the round cap ends it).
     while (run.fight!.status === "player") run = fightEndTurn(run).run;
     expect(run.fight!.status).toBe("lost");
-    const retried = retryFight(run);
-    expect(retried.run.losses).toBe(1);
-    expect(retried.run.gold).toBe(before.gold);
-    expect(retried.run.deck).toEqual(before.deck);
-    expect(retried.run.rng).toBe(before.rng);
-    expect(retried.run.fight).toEqual(firstFight);
-    expect(retried.steps).toEqual(entered.steps);
+    const back = leaveLostFight(run);
+    expect(back.screen).toBe("floor");
+    expect(back.fight).toBeUndefined();
+    expect(back.losses).toBe(1);
+    expect(back.gold).toBe(before.gold);
+    expect(back.deck).toEqual(before.deck);
+    expect(back.rng).toBe(before.rng);
+    expect(back.nodes[fightIndex(back)].done).toBe(false);
+    const again = openNode(back, fightIndex(back));
+    expect(again.run.fight).toEqual(firstFight);
+    expect(again.steps).toEqual(entered.steps);
+  });
+
+  it("abandoning a fight in progress counts as a loss too", () => {
+    const run = openNode(newRun(9), fightIndex(newRun(9))).run;
+    const back = leaveLostFight(fightEndTurn(run).run);
+    expect(back.losses).toBe(1);
+    expect(back.screen).toBe("floor");
   });
 });
 

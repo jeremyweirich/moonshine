@@ -79,6 +79,8 @@ function effectText(e: Effect, target: string): string {
       return `Draw ${e.n}.`;
     case "gainAction":
       return `Gain ${e.n} action${e.n === 1 ? "" : "s"}.`;
+    case "starlight":
+      return `Starlight ${e.n}.`;
     case "equip":
       return [e.hp ? `${sign(e.hp)} max HP` : "", e.atk ? `${sign(e.atk)} attack` : ""].filter(Boolean).join(", ") + ".";
     case "grant":
@@ -296,7 +298,8 @@ export function abilityText(a: Ability, subject = "it"): string {
   const when = triggerWords(a.trigger, subject, its);
   const text = when ? `${when}: ${what}.` : `${cap(what)}.`;
   // "Yoke: after attacking, …" rather than two colons.
-  return a.yoke ? `Yoke: ${when ? `${when.charAt(0).toLowerCase()}${when.slice(1)}, ${what}` : what}.` : text;
+  const lead = a.trigger.k === "dawn" ? "at Dawn" : `${when.charAt(0).toLowerCase()}${when.slice(1)}`;
+  return a.yoke ? `Yoke: ${when ? `${lead}, ${what}` : what}.` : text;
 }
 
 /** A short label for a gained ability, for the floating text. */
@@ -336,3 +339,46 @@ export const cardCost = (card: CardInst) => Math.max(0, level(card).cost - (card
 export const costText = (lv: CardLevel, cost = lv.cost) => (lv.unplayable ? "–" : lv.x ? "X" : String(cost));
 
 export const cardText = (card: CardInst) => levelText(cardDef(card.id), level(card));
+
+const CATEGORY_ORDER: Record<string, number> = { hero: 0, equipment: 1, standard: 3, nightmare: 4 };
+const RARITY_ORDER: Record<string, number> = { rare: 0, uncommon: 1, common: 2, starter: 3 };
+
+/**
+ * The deck in the order it's shown: heroes, worn equipment, other equipment, actions, nightmares; within each,
+ * rare to common, then costliest first (X cost counts as the costliest), then by name.
+ */
+export function sortDeck(cards: CardInst[]): CardInst[] {
+  const key = (c: CardInst) => {
+    const def = cardDef(c.id);
+    const lv = level(c);
+    return [CATEGORY_ORDER[def.category] + (def.category === "equipment" && c.on === undefined ? 1 : 0), RARITY_ORDER[def.rarity], -(lv.x ? 99 : lv.cost)];
+  };
+  return [...cards].sort((a, b) => {
+    const ka = key(a);
+    const kb = key(b);
+    for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+    return cardName(a).localeCompare(cardName(b));
+  });
+}
+
+/** Reminder text for the keywords a card's text uses, shown in the card details. */
+const KEYWORDS: [string, string][] = [
+  ["Starlight", "You recover that much HP, up to your max. It heals you, never a hero."],
+  ["Ward", "Negates the next hit completely, then loses a stack. Lasts until it breaks."],
+  ["Shield", "Absorbs damage point for point. Gone at the end of the round."],
+  ["Overgrowth", "Healing past max HP raises max HP instead."],
+  ["Regrow", "Heals the hero that much at each Dawn this fight."],
+  ["Dawn", "Triggers at the start of each of your turns."],
+  ["Yoke", "An ability that names a neighbor."],
+  ["Heft", "Attacks deal its max HP instead of its attack."],
+  ["Flurry", "Attacks twice each round."],
+  ["Chill", "Attacks deal that much less. Halves at the end of the round."],
+  ["Poison", "Loses that much HP after the enemy phase, then Poison drops by 1."],
+  ["Exhaust", "Out until the end of the fight."],
+  ["Temporary", "Exhausted instead of discarded at the end of the turn."],
+  ["Unplayable", "Can't be played."],
+];
+
+export function keywordsIn(text: string): [string, string][] {
+  return KEYWORDS.filter(([word]) => new RegExp(`\\b${word}\\b`, "i").test(text));
+}

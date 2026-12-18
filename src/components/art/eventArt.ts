@@ -99,6 +99,41 @@ const blessing: Art = {
   ],
 };
 
-export const EVENT_ART: Record<EventKind, Art> = { recruit, cardShop, equipShop, blacksmith, trough, chest, blessing };
+/** The recruit banner over a little pile of coins: heroes for sale. */
+const heroShop: Art = {
+  parts: [
+    { r: "line", w: 2.6, c: "#5A3A22", d: "M30 10L30 80" },
+    { r: "flat", c: GOLD, d: circle(30, 9, 3.4) },
+    { r: "body", c: "#3E5A9A", d: "M32 16L78 16L72 34L78 52L32 52Z" },
+    { r: "line", c: GOLD, w: 1.4, d: "M46 26L52 34L58 26L55 38L49 38Z" },
+    { r: "line", c: GOLD, w: 1, d: "M34 20L74 20M34 48L74 48" },
+    ...[
+      [22, 88],
+      [38, 88],
+      [30, 81],
+      [58, 86],
+      [70, 82],
+    ].map(([x, y]) => ({ r: "flat", c: GOLD, d: ellipse(x, y, 8, 4.2) }) as Part),
+  ],
+};
+
+/** A golden crown in a burst of light: the golden promotion. */
+const promotion: Art = {
+  aura: "#FFD24A",
+  parts: [
+    { r: "flat", c: "#FFF0C0", op: 0.5, w: 0, d: circle(50, 54, 32) },
+    { r: "line", c: GOLD, w: 1.4, op: 0.8, d: "M50 6L50 18M16 22L24 30M84 22L76 30M8 56L18 56M82 56L92 56" },
+    { r: "body", c: GOLD, d: "M18 70L14 30L34 48L50 22L66 48L86 30L82 70Z" },
+    { r: "body", c: "#D8962A", d: "M18 70L82 70L80 82L20 82Z" },
+    { r: "flat", c: CRIMSON, d: circle(50, 76, 3.6) },
+    { r: "flat", c: "#3E5A9A", d: circle(32, 76, 2.8) },
+    { r: "flat", c: "#3E5A9A", d: circle(68, 76, 2.8) },
+    { r: "glow", c: "#FFF6D8", d: circle(50, 22, 3) },
+    { r: "glow", c: "#FFF6D8", d: circle(14, 30, 2.4) },
+    { r: "glow", c: "#FFF6D8", d: circle(86, 30, 2.4) },
+  ],
+};
+
+export const EVENT_ART: Record<EventKind, Art> = { recruit, heroShop, promotion, cardShop, equipShop, blacksmith, trough, chest, blessing };
 
 export const eventArtFor = (kind: EventKind): Art => EVENT_ART[kind];

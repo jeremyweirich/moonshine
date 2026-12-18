@@ -83,8 +83,8 @@ export function CardView({ card, lv, upgraded, dim, className = "", style, onCli
         <CategoryIcon category={def.category} />
         <span className="card-cat">{CATEGORY_LABEL[def.category]}</span>
         {hero && (
-          <span className="card-slots" title={`${hero.slots} equipment slot${hero.slots === 1 ? "" : "s"}`}>
-            {"◆".repeat(hero.slots)}
+          <span className="card-slots" title={`${hero.slots + (card.slots ?? 0)} equipment slot${hero.slots + (card.slots ?? 0) === 1 ? "" : "s"}`}>
+            {"◆".repeat(hero.slots + (card.slots ?? 0))}
           </span>
         )}
         <ElementBadge element={el} />

@@ -231,8 +231,10 @@ describe("Thick", () => {
 });
 
 describe("Ward", () => {
-  it("Brass Sentry enters with Ward; Brass Roundel gives Ward when attached", () => {
+  it("Brass Sentry gains Ward when it attacks; Brass Roundel gives Ward when attached", () => {
     let s = setup(["brassSentry+", "squire"]);
+    expect(s.heroes[0].ward).toBe(0);
+    s = turn(s);
     expect(s.heroes[0].ward).toBe(2);
     s = cast(s, "brassRoundel", on(s, 1));
     expect(s.heroes[1].ward).toBe(1);
@@ -386,19 +388,19 @@ describe("Yoke", () => {
     expect([s.heroes[0].maxHp, s.heroes[1].maxHp]).toEqual([11, 12]);
   });
 
-  it("Ploughmate and Lead Rope add attack; Starbound Yoke borrows its neighbors' Yoke abilities", () => {
+  it("Ploughmate adds attack; Lead Rope grows the ally to the right at Dawn; Starbound Yoke borrows its neighbors' Yoke abilities", () => {
     let s = setup(["ploughmate"]);
     expect(power(s.heroes[0], s)).toBe(5);
     s = setup(["squire", "ploughmate"]);
     expect(power(s.heroes[1], s)).toBe(8);
     expect(view(s).heroes[1].strike).toBe(8);
 
-    s = setup(["squire", "knight", "priest"]);
-    s = cast(s, "leadRope", on(s, 0));
-    expect(power(s.heroes[1], s)).toBe(5);
+    s = setup(["squire", "squire", "squire"]);
+    s = cast(s, "leadRope+", on(s, 0));
     s = cast(s, "starboundYoke", on(s, 1));
-    // The Knight now has Lead Rope's Yoke too, pointing at its own right: the Priest.
-    expect(power(s.heroes[2], s)).toBe(3);
+    s = turn(s);
+    // The middle Squire gets +2 from Lead Rope, and with Starbound Yoke it has Lead Rope's Yoke too, pointing at its own right.
+    expect(s.heroes.map((h) => h.attack)).toEqual([2, 4, 4]);
   });
 
   it("Lead Ox: after it attacks, the ally to its left attacks again", () => {
@@ -508,7 +510,8 @@ describe("Ox pools", () => {
 
   it("text reads from the effects", () => {
     expect(cardText(c("leadOx"))).toBe("Yoke: after attacking, the ally to its left attacks.");
-    expect(cardText(c("brassSentry+"))).toBe("Enters with Ward 2.");
+    expect(cardText(c("brassSentry+"))).toBe("When attacking: it gets Ward 2.");
+    expect(cardText(c("leadRope"))).toBe("Yoke: at Dawn, the ally to the wearer's right gets +1/+0.");
     expect(cardText(c("sapPoultice"))).toBe("A hero gets Regrow 3.");
     expect(cardText(c("steelResolve+"))).toBe("A hero gets Ward 1. If that Ward breaks this round, return this card to your hand (it costs 0).");
   });

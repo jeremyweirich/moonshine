@@ -15,14 +15,16 @@ export const TUNING = {
   islandHp: [1, 1.6, 2.3],
   /** Every enemy's HP (not the goblin's) is multiplied by this on top of the island scaling. */
   enemyHp: 3,
+  /** Bosses' HP is multiplied by this per island, on top of everything else (the final boss counts as island 3). */
+  bossHp: [1, 1, 2],
   /** Overgrowth: the share of healing past max HP that becomes max HP. */
   overgrowth: 1,
 
   /** Gold for winning a fight. */
   fightGold: [50, 75, 110],
   /** Full bonus if the boss dies the round it arrives, minus `step` per extra round, never below 0. */
-  speedBonus: [30, 45, 70],
-  speedStep: [6, 9, 14],
+  speedBonus: [30, 45, 55],
+  speedStep: [6, 9, 11],
 
   goblin: {
     /** Arrives at this fraction of the way to the boss round. */
@@ -62,21 +64,29 @@ export const TUNING = {
   bosses: {
     jadeHeal: 5,
     pickpocketEvery: 2,
-    giantWakeRound: 3,
-    giantWakeHits: 3,
+    giantWakeRound: 4,
+    giantWakeHits: 5,
+    /** Attack The Dozing Giant gains at each cleanup once it's awake. */
+    giantGrowth: 2,
     fuseEvery: 2,
     bellCount: 3,
     bellMult: 4,
     tortoiseWard: 2,
-    millstoneCap: 6,
+    /** Every this many rounds, The Black Tortoise spends all its Ward on attack. */
+    tortoiseEvery: 3,
+    /** Attack each Drummer gives The Thunder Drums each round. */
+    drumAttack: 1,
+    /** The Night Mare summons a Night Foal every this many cards you play. */
+    strideEvery: 3,
+    millstoneCap: 5,
     lightning: 5,
     magpieSteal: 10,
     magpieGoldPerAttack: 20,
     magpieBonus: 30,
     rageStep: 5,
-    ghostEvery: 3,
-    ghostShare: 0.25,
-    needlesEvery: 3,
+    ghostShare: 0.1,
+    /** Attack every enemy gains per nightmare card left in your hand (Insomnia). */
+    insomniaAttack: 3,
     mirror: 0.3,
     parade: ["shell", "brute", "hound", "imp"],
     weather: ["rain", "wind", "lightning", "sun", "fog"] as const,
@@ -89,12 +99,14 @@ export const TUNING = {
     attack: 170,
     hit: 190,
     playerHit: 220,
+    playerHeal: 220,
     death: 260,
     buff: 220,
     shield: 220,
     heal: 220,
     status: 220,
-    move: 220,
+    move: 320,
+    drain: 600,
     echo: 160,
     dawn: 110,
     gain: 260,

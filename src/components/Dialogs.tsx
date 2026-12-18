@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ALL_CARDS, cardDef } from "../data/cards";
 import { enemyDef } from "../data/enemies";
 import { FINAL_FLOOR } from "../data/islands";
-import { abilityText, cardName, isEquipment, isHero } from "../game/cards";
+import { abilityText, cardName, isEquipment, isHero, keywordsIn, levelText, sortDeck } from "../game/cards";
 import { unitTag } from "../game/bosses";
 import { canWear, gearOn, heroSlots, pointsUsed } from "../game/run";
 import type { CardInst, FightState, RunState, Unit } from "../game/types";
@@ -31,6 +31,11 @@ export function CardDetail({ card, onClose }: { card: CardInst; onClose: () => v
         {def.category} · {def.rarity}
         {!def.up && " · can't be upgraded"}
       </p>
+      {keywordsIn([def.base, def.up].map((l) => (l ? levelText(def, l) : "")).join(" ")).map(([word, help]) => (
+        <p key={word} className="small keyword">
+          <b>{word}:</b> {help}
+        </p>
+      ))}
       <div className="actions">
         <button className="primary" onClick={onClose}>
           OK
@@ -46,7 +51,6 @@ export function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void 
       <div className="unit-detail">
         <div className="unit-detail-art">{unit.side === "hero" ? <HeroPortrait id={unit.id} /> : <EnemySprite id={unit.id} />}</div>
         <div>
-          {unit.side === "enemy" && enemyDef(unit.id).blurb && <p className="unit-blurb">{enemyDef(unit.id).blurb}</p>}
           {unit.side === "enemy" && enemyDef(unit.id).ability && <p className="unit-ability">{enemyDef(unit.id).ability}</p>}
           {unit.side === "enemy" && unitTag(unit) && (
             <p>
@@ -116,8 +120,8 @@ export function DeckDialog({
     <Modal title={`Deck (${run.deck.length})`} onClose={onClose}>
       <p className="muted small">{inFight ? "Gear can be changed between fights." : "Tap a hero to change its gear."}</p>
       <div className="card-grid">
-        {run.deck.map((c) => (
-          <div key={c.uid} className="deck-card">
+        {sortDeck(run.deck).map((c) => (
+          <div key={c.uid} className={`deck-card ${c.on !== undefined ? "worn" : ""}`}>
             <CardView card={c} onClick={() => (isHero(c) && !inFight ? onHero(c) : onCard(c))} />
             <span className="caption">{isHero(c) ? `Gear ${pointsUsed(run, c.uid)}/${heroSlots(c)}` : c.on !== undefined ? `On ${nameOf(c.on)}` : ""}</span>
           </div>
@@ -228,6 +232,7 @@ export function CardList({
   );
 }
 
+/** The menu. Without a run (before one starts) it shows only the settings. */
 export function Menu({
   run,
   speedLabel,
@@ -235,35 +240,49 @@ export function Menu({
   music,
   onMusic,
   onDebug,
+  onAbandonFight,
   onNewRun,
   onClose,
 }: {
-  run: RunState;
+  run?: RunState;
   speedLabel: string;
   onSpeed: () => void;
   music: boolean;
   onMusic: () => void;
-  onDebug: () => void;
-  onNewRun: () => void;
+  onDebug?: () => void;
+  /** Give up on the fight in progress: back to the floor, counted as a loss. */
+  onAbandonFight?: () => void;
+  onNewRun?: () => void;
   onClose: () => void;
 }) {
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<"fight" | "run" | null>(null);
   return (
     <Modal title="Menu" onClose={onClose}>
-      <p className="muted">
-        Seed <b>{run.seed}</b> · add <code>?seed={run.seed}</code> to the address to replay it.
-      </p>
+      {run && (
+        <p className="muted">
+          Seed <b>{run.seed}</b> · add <code>?seed={run.seed}</code> to the address to replay it.
+        </p>
+      )}
       <div className="menu-list">
         <button onClick={onSpeed}>Battle speed: {speedLabel}</button>
         <button onClick={onMusic}>Music: {music ? "on" : "off"}</button>
-        <button onClick={onDebug}>Debug panel (`)</button>
-        {confirm ? (
-          <button className="danger" onClick={onNewRun}>
-            Really abandon this run?
-          </button>
-        ) : (
-          <button onClick={() => setConfirm(true)}>New run</button>
-        )}
+        {onDebug && <button onClick={onDebug}>Debug panel (`)</button>}
+        {onAbandonFight &&
+          (confirm === "fight" ? (
+            <button className="danger" onClick={onAbandonFight}>
+              Give up this fight? It counts as a loss
+            </button>
+          ) : (
+            <button onClick={() => setConfirm("fight")}>Abandon fight</button>
+          ))}
+        {onNewRun &&
+          (confirm === "run" ? (
+            <button className="danger" onClick={onNewRun}>
+              Really abandon this run?
+            </button>
+          ) : (
+            <button onClick={() => setConfirm("run")}>New run</button>
+          ))}
       </div>
       <div className="actions">
         <button className="primary" onClick={onClose}>
@@ -278,13 +297,13 @@ export function FightOver({
   fight,
   reward,
   onContinue,
-  onRetry,
+  onLeave,
 }: {
   fight: FightState;
   /** The island reward this win gives, if it's an island boss. */
   reward?: { actions: number; draw: number };
   onContinue: () => void;
-  onRetry: () => void;
+  onLeave: () => void;
 }) {
   if (fight.status === "won") {
     const r = fight.rewards!;
@@ -333,10 +352,10 @@ export function FightOver({
       <div className="panel result lose">
         <h2>Fight lost</h2>
         <p>{fight.lostReason === "cap" ? "The night dragged on too long." : "Your HP ran out."}</p>
-        <p className="muted small">No penalty: the fight starts again from just before it began.</p>
+        <p className="muted small">The run goes back to just before the fight. Try it again whenever you're ready.</p>
         <div className="actions">
-          <button className="primary" onClick={onRetry}>
-            Retry
+          <button className="primary" onClick={onLeave}>
+            Back to the island
           </button>
         </div>
       </div>

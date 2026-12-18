@@ -139,13 +139,16 @@ export function startFight(deck: CardInst[], def: FightDef, rngState: number, op
 
 export function makeEnemy(s: FightState, id: string): Unit {
   const def = enemyDef(id);
-  const hp = Math.max(1, Math.round(def.hp * s.hpScale * (def.goblin ? 1 : TUNING.enemyHp)));
+  const i = s.island - 1;
+  const hpMult = def.fixed ? 1 : s.hpScale * (def.goblin ? 1 : TUNING.enemyHp) * (def.boss ? TUNING.bossHp[i] : 1);
+  const hp = Math.max(1, Math.round(def.hp * hpMult));
+  const attack = def.fixed ? def.attack : def.attackByIsland ? def.attackByIsland[i] : def.attack > 0 ? Math.max(1, Math.round(def.attack * s.atkScale)) : 0;
   return {
     uid: s.nextUid++,
     side: "enemy",
     id,
     name: def.name,
-    attack: def.attack > 0 ? Math.max(1, Math.round(def.attack * s.atkScale)) : 0,
+    attack,
     hp,
     maxHp: hp,
     shield: 0,
@@ -185,7 +188,7 @@ function makeHero(s: FightState, card: CardInst): Unit {
     poison: 0,
     attacks: h.attacks ?? 1,
     card,
-    slots: h.slots,
+    slots: h.slots + (card.slots ?? 0),
     equipment: gear,
     abilities: [...(h.abilities ?? []), ...granted],
     counter: 0,
@@ -350,7 +353,7 @@ function heroAttack(ctx: Ctx, hero: Unit, heft = false) {
 
 /**
  * What a unit's attacks deal: its attack after Chill (doubled in the Fickle Sky's rain); Chill at or above it means Frozen.
- * A hero's attack counts auras (Lead Rope, Ploughmate), and Heft or Tower Pavise swap it for max HP or Shield;
+ * A hero's attack counts auras (Ploughmate), and Heft or Tower Pavise swap it for max HP or Shield;
  * Ramming Horns adds a share of max HP and Duelist's Saber multiplies while it has Ward.
  */
 export function power(u: Unit, s?: FightState, heft = false): number {
@@ -368,7 +371,7 @@ export function power(u: Unit, s?: FightState, heft = false): number {
   return dmg;
 }
 
-/** A hero's attack stat with auras: Lead Rope on the ally to its left, Ploughmate's own while it has a left ally. */
+/** A hero's attack stat with auras (Ploughmate's own while it has a left ally). */
 export function attackOf(s: FightState, u: Unit): number {
   let atk = u.attack;
   if (u.side !== "hero") return atk;
@@ -1029,6 +1032,12 @@ function applyEffect(ctx: Ctx, e: Effect, unit: Unit | undefined, card: CardInst
     case "gainAction":
       s.actions += e.n;
       break;
+    case "starlight": {
+      const n = Math.min(e.n, s.maxHp - s.playerHp);
+      s.playerHp += n;
+      ctx.emit({ t: "playerHeal", amount: n });
+      break;
+    }
     case "grant":
       if (alive) {
         unit.abilities.push(isEquipment(card) ? { ...e.ability, from: card.uid } : e.ability);

@@ -83,8 +83,16 @@ export function onArrive(ctx: Ctx, u: Unit) {
       summon(ctx, "hound");
       break;
     case "thunderDrums":
-      summon(ctx, "drummer");
-      summon(ctx, "drummer");
+      // The Drummers march in front of it.
+      summon(ctx, "drummer", s.enemies.indexOf(u));
+      summon(ctx, "drummer", s.enemies.indexOf(u));
+      break;
+    case "nightMare":
+      u.bs = { cards: 0 };
+      break;
+    case "calamity":
+      // One attack on the round it arrives, one more each round after (roundStart).
+      u.attacks = 1;
       break;
     case "nightParade":
       // Its escorts march in front of it.
@@ -115,6 +123,17 @@ export function roundStart(ctx: Ctx) {
       case "dozingGiant":
         if (e.bs?.asleep && r >= B.giantWakeRound) wake(ctx, e);
         break;
+      case "thunderDrums": {
+        const drummers = s.enemies.filter((d) => d.id === "drummer").length;
+        if (r > 1 && drummers) addAttack(ctx, [e], drummers * B.drumAttack);
+        break;
+      }
+      case "calamity":
+        if (r > 1) {
+          e.attacks++;
+          ctx.emit({ t: "gain", uid: e.uid, text: `Attacks ×${e.attacks}` });
+        }
+        break;
       case "fickleSky": {
         const weather = rand(s, (rng) => rng.pick([...B.weather])) as Weather;
         e.bs = { ...e.bs, weather };
@@ -137,10 +156,17 @@ export const dawnTimes = (s: FightState) => (weather(s) === "sun" ? 2 : 1);
 /** Fog: draw 1 fewer card. */
 export const drawPenalty = (s: FightState) => (weather(s) === "fog" ? 1 : 0);
 
-/** Enemies' Dawn: The Black Tortoise gains Ward equal to its rounds on the board. */
+/** Enemies' Dawn: The Black Tortoise gains Ward equal to its rounds on the board, and every few rounds spends it all on attack. */
 export function enemyDawn(ctx: Ctx) {
   const t = on(ctx.s, "blackTortoise");
-  if (t) addStatus(ctx, t, "ward", t.rounds ?? 1);
+  if (!t) return;
+  addStatus(ctx, t, "ward", t.rounds ?? 1);
+  if ((t.rounds ?? 1) % B.tortoiseEvery === 0 && t.ward > 0) {
+    const n = t.ward;
+    t.ward = 0;
+    ctx.emit({ t: "gain", uid: t.uid, text: "Shell to strength!" });
+    addAttack(ctx, [t], n);
+  }
 }
 
 /** After the draw: The Prankster hands you a random Temporary card from your spirit's pools. */
@@ -152,13 +178,22 @@ export function playerTurnStart(ctx: Ctx) {
   ctx.emit({ t: "draw", n: 1 });
 }
 
-/** Each card played: The Thousand Needles pricks a random hero. */
+/** Each card played: The Thousand Needles pricks a random hero; The Night Mare counts toward its next stride. */
 export function onCardPlayed(ctx: Ctx) {
   const s = ctx.s;
   const n = on(s, "thousandNeedles");
-  if (!n || !s.heroes.length || over(s)) return;
-  const hero = rand(s, (rng) => rng.pick(s.heroes));
-  damageUnit(ctx, hero, 1 + Math.floor(((n.rounds ?? 1) - 1) / B.needlesEvery));
+  if (n && s.heroes.length && !over(s)) {
+    const hero = rand(s, (rng) => rng.pick(s.heroes));
+    damageUnit(ctx, hero, n.rounds ?? 1);
+  }
+  const mare = on(s, "nightMare");
+  if (mare && !over(s)) {
+    mare.bs = { ...mare.bs, cards: (mare.bs?.cards ?? 0) + 1 };
+    if (mare.bs.cards! % B.strideEvery === 0) {
+      ctx.emit({ t: "gain", uid: mare.uid, text: "Nightmare Stride" });
+      summon(ctx, "nightFoal", s.enemies.indexOf(mare));
+    }
+  }
 }
 
 /** End of your turn, before the hand is discarded. */
@@ -173,7 +208,7 @@ export function endPlayerTurn(ctx: Ctx) {
   }
   if (on(s, "insomnia")) {
     const nightmares = s.hand.filter((c) => cardDef(c.id).category === "nightmare").length;
-    addAttack(ctx, [...s.enemies], nightmares);
+    addAttack(ctx, [...s.enemies], nightmares * B.insomniaAttack);
   }
 }
 
@@ -253,7 +288,15 @@ export function endEnemyPhase(ctx: Ctx) {
     for (const h of [...s.heroes]) if (!over(s)) damageUnit(ctx, h, Math.round(def.explode.n * s.atkScale));
   }
   if (over(s)) return;
-  if (on(s, "mischief") && s.heroes.length > 1) moveTo(ctx, s.heroes, s.heroes[0], -1);
+  const goat = on(s, "mischief");
+  if (goat && s.heroes.length > 1) {
+    // It charges the front hero, which goes tumbling to the back.
+    const hero = s.heroes[0];
+    ctx.emit({ t: "attack", from: goat.uid, to: hero.uid });
+    s.heroes.splice(0, 1);
+    s.heroes.push(hero);
+    ctx.emit({ t: "move", uid: hero.uid, tumble: true });
+  }
   if (on(s, "wallow")) rand(s, (rng) => shuffleIn(s, ["lethargy", "lethargy"], rng));
 }
 
@@ -263,17 +306,17 @@ export function bossCleanup(ctx: Ctx) {
   for (const e of [...s.enemies]) {
     if (over(s) || !alive(s, e)) continue;
     switch (e.id) {
-      case "nightMare":
-        if (s.enemies.at(-1) !== e) moveTo(ctx, s.enemies, e, -1);
-        break;
       case "jadePestle":
         if (e.poison <= 0 && e.hp < e.maxHp) heal(ctx, e, Math.round(B.jadeHeal * s.hpScale), false);
         break;
       case "millstone":
         addAttack(ctx, [e], 1);
         break;
+      case "dozingGiant":
+        if (e.bs && !e.bs.asleep) addAttack(ctx, [e], B.giantGrowth);
+        break;
       case "hungryGhost":
-        if ((e.rounds ?? 1) % B.ghostEvery === 0) ghostFeeds(ctx, e);
+        ghostFeeds(ctx, e);
         break;
       case "cowherd":
       case "weaver":
@@ -294,9 +337,11 @@ function ghostFeeds(ctx: Ctx, ghost: Unit) {
   if (!hero) return;
   const atk = Math.ceil(hero.attack * B.ghostShare);
   const hp = Math.ceil(hero.hp * B.ghostShare);
-  ctx.emit({ t: "gain", uid: ghost.uid, text: "Feeds" });
+  if (!atk && !hp) return;
+  // The stolen stats drift from the hero to the ghost.
+  ctx.emit({ t: "drain", from: hero.uid, to: ghost.uid, text: `${atk}/${hp}` });
   buff(ctx, [hero], -atk, -hp);
-  buff(ctx, [ghost], Math.floor(atk / 2), hp);
+  buff(ctx, [ghost], atk, hp);
   if (hero.hp <= 0) kill(ctx, hero);
 }
 
@@ -408,13 +453,45 @@ function sourceElement(src: DamageSource): Element | undefined {
   return card ? cardElement(cardDef(card.id)) : undefined;
 }
 
+/** A boss's next big move, counted down on the unit: in rounds, or in cards you play (The Night Mare). */
+export interface Countdown {
+  n: number;
+  /** What happens at 0, as a short tag: "Toll", "Firecracker", … */
+  what: string;
+  cards?: boolean;
+}
+
+export function countdown(u: Unit): Countdown | undefined {
+  const r = u.rounds ?? 1;
+  const every = (n: number) => n - (r % n);
+  const bs = u.bs;
+  switch (u.id) {
+    case "midnightBell":
+      return { n: bs?.count ?? B.bellCount, what: "Toll" };
+    case "fusewick":
+      return { n: every(B.fuseEvery), what: "Firecracker" };
+    case "pilferer":
+      return { n: every(B.pickpocketEvery), what: "Pickpocket" };
+    case "dozingGiant":
+      return bs?.asleep ? { n: Math.max(1, B.giantWakeRound - r), what: "Wakes" } : undefined;
+    case "blackTortoise":
+      return { n: every(B.tortoiseEvery), what: "Ward to attack" };
+    case "nightMare":
+      return { n: B.strideEvery - ((bs?.cards ?? 0) % B.strideEvery), what: "Stride", cards: true };
+  }
+  return bs?.fuse !== undefined ? { n: bs.fuse, what: "Explodes" } : undefined;
+}
+
+/** "Toll in 2", "Stride in 1 card". */
+export const countdownText = (c: Countdown) => `${c.what} in ${c.n}${c.cards ? ` card${c.n === 1 ? "" : "s"}` : ""}`;
+
 /** A short label under a unit for the boss state the player needs to see. */
 export function unitTag(u: Unit): string | undefined {
   const bs = u.bs;
+  const c = countdown(u);
+  if (bs?.asleep) return "Asleep";
+  if (c) return countdownText(c);
   if (!bs) return undefined;
-  if (bs.asleep) return "Asleep";
-  if (bs.count !== undefined) return `Tolls in ${bs.count}`;
-  if (bs.fuse !== undefined) return `Fuse ${bs.fuse}`;
   if (bs.weather) return WEATHER_NAME[bs.weather];
   if (bs.element) return bs.element.charAt(0).toUpperCase() + bs.element.slice(1);
   if (bs.stolen?.length) return `Holds ${bs.stolen.length} card${bs.stolen.length === 1 ? "" : "s"}`;

@@ -38,6 +38,8 @@ export type Effect =
   /** `discount`: the drawn cards cost that much less until played. */
   | { k: "draw"; n: number; discount?: number }
   | { k: "gainAction"; n: number }
+  /** Starlight X: you (the spirit, not a hero) recover X HP, up to your max HP. */
+  | { k: "starlight"; n: number }
   | { k: "equip"; atk: number; hp: number }
   /** The target gains an ability for the rest of the fight (equipment: while it's attached). */
   | { k: "grant"; ability: Ability }
@@ -253,6 +255,8 @@ export interface CardInst {
   discount?: number;
   /** In a fight: a card the fight made (The Prankster's gifts); exhausted at the end of the turn. */
   temp?: boolean;
+  /** Heroes: extra equipment slots (the golden promotion). */
+  slots?: number;
 }
 
 export interface EnemyDef {
@@ -261,10 +265,12 @@ export interface EnemyDef {
   attack: number;
   hp: number;
   attacks?: number;
+  /** Attack on each island, used as is instead of scaling `attack` (Imps hit harder from island 2). */
+  attackByIsland?: number[];
+  /** Its stats aren't scaled by the island or the fight (The Night Mare's 5/5 Night Foals). */
+  fixed?: boolean;
   boss?: boolean;
   goblin?: boolean;
-  /** Flavor text for the unit details. */
-  blurb?: string;
   /** Rules text for the unit details (bosses and their minions). */
   ability?: string;
   /** A zodiac nightmare: the spirit it's the shadow of. */
@@ -306,6 +312,8 @@ export interface BossState {
   element?: Element;
   /** The partner died this round and comes back at cleanup. */
   partnerDown?: boolean;
+  /** Cards played while it's on the board (The Night Mare's stride). */
+  cards?: number;
 }
 
 export interface Arrival {
@@ -477,10 +485,15 @@ export type FightEvent =
   | { t: "heal"; uid: number; amount: number; grow: number }
   /** A unit gains Ward, Chill or Poison. */
   | { t: "status"; uid: number; kind: "ward" | "chill" | "poison"; n: number }
-  | { t: "move"; uid: number }
+  /** `tumble`: it was knocked there (Mischief's headbutt), not walked. */
+  | { t: "move"; uid: number; tumble?: boolean }
+  /** Stats drained from one unit into another (The Hungry Ghost). */
+  | { t: "drain"; from: number; to: number; text: string }
   /** The next card played will be copied. */
   | { t: "echo" }
   | { t: "playerHit"; amount: number }
+  /** You recovered HP (Starlight). */
+  | { t: "playerHeal"; amount: number }
   | { t: "death"; uid: number }
   | { t: "buff"; uids: number[]; atk: number; hp: number }
   | { t: "shield"; uids: number[]; n: number }
@@ -519,8 +532,11 @@ export interface Step {
   view: FightView;
 }
 
-/** trough: Pig's Trough, the removal merchant. */
-export type EventKind = "recruit" | "cardShop" | "equipShop" | "blacksmith" | "trough" | "chest" | "blessing";
+/**
+ * trough: Pig's Trough, the removal merchant. recruit: pick one of three heroes (island 1); heroShop: buy heroes
+ * (islands 2–3); promotion: the golden promotion (island 3).
+ */
+export type EventKind = "recruit" | "heroShop" | "promotion" | "cardShop" | "equipShop" | "blacksmith" | "trough" | "chest" | "blessing";
 
 export interface FloorNode {
   kind: "fight" | EventKind;
@@ -550,6 +566,10 @@ export interface EventState {
   chosen?: number;
   /** Blacksmith and trough: the first use of a visit is free. */
   freeUsed: boolean;
+  /** Recruit (after the first) and hero shop: a free refresh of the offers is left. */
+  refresh?: boolean;
+  /** Golden promotion: the hero card picked. */
+  promoted?: number;
 }
 
 export type Screen = "floor" | "event" | "fight" | "end";

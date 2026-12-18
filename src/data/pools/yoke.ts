@@ -18,7 +18,7 @@ export const YOKE_POOL: CardDef[] = [
   hero("leadOx", "Lead Ox", "rare", [3, 2], "med/med", [yoke("afterAttack", "left", { k: "attack" })]),
 
   // Equipment
-  gear("leadRope", "Lead Rope", "common", 1, [grant(yoke("passive", "right", { k: "aura", n: 2 }))], [grant(yoke("passive", "right", { k: "aura", n: 3 }))]),
+  gear("leadRope", "Lead Rope", "common", 1, [grant(yoke("dawn", "right", { k: "buff", atk: 1, hp: 0 }))], [grant(yoke("dawn", "right", { k: "buff", atk: 2, hp: 0 }))]),
   gear("oxbow", "Oxbow", "common", 1, [grant(yoke("gainShield", "left", { k: "shield", n: 0, pct: 50 }))], [grant(yoke("gainShield", "left", { k: "shield", n: 0, pct: 100 }))]),
   gear("memorialBell", "Memorial Bell", "uncommon", 1, [grant(yoke("leftLeaves", "self", { k: "inherit", pct: 50 }))], [grant(yoke("leftLeaves", "self", { k: "inherit", pct: 100 }))]),
   gear("droversGoad", "Drover's Goad", "uncommon", 1, [grant(yoke("onAttack", "right", { k: "buff", atk: 1, hp: 1 }))], [

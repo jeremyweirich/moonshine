@@ -111,8 +111,13 @@ code {
 }
 
 .app > .backdrop,
-.app > .debug {
+.app > .debug,
+.app > .deck-fab {
   position: absolute;
+}
+
+.app > .deck-fab {
+  z-index: 110;
 }
 
 .stage {
@@ -302,7 +307,8 @@ button.danger,
   font-family: var(--serif);
   font-size: 10.5px;
   line-height: 1.12;
-  touch-action: none;
+  /* Lets a swipe that starts on a card scroll the list it's in; only cards in hand capture the finger. */
+  touch-action: pan-x pan-y;
   cursor: pointer;
 }
 
@@ -672,6 +678,7 @@ button.danger,
   background: radial-gradient(ellipse at 50% 35%, #f0ddc4, #d8b894 70%, #b88a6a);
 }
 
+.tile.ev-heroShop,
 .tile.ev-recruit {
   --tile-frame: var(--navy);
 }
@@ -923,11 +930,6 @@ h3.sub {
 
 .unit-detail p {
   margin: 4px 0;
-}
-
-.unit-blurb {
-  font-style: italic;
-  color: var(--ink-soft);
 }
 
 .unit-ability {
@@ -2801,4 +2803,143 @@ h3.sub {
   width: 56px;
   height: 56px;
   display: block;
+}
+
+/* Cards in hand are dragged: the finger mustn't scroll the page. */
+.card.in-hand {
+  touch-action: none;
+}
+
+/* ---------- boss countdowns ---------- */
+
+/* A boss's next big move: an hourglass (rounds) or cards (cards played) and the number left. */
+.countdown {
+  position: absolute;
+  top: -10px;
+  left: -8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 6px 0 4px;
+  border-radius: 13px;
+  background: rgba(12, 8, 22, 0.9);
+  border: 2px solid #f2c350;
+  color: #ffe08a;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  font-family: var(--sans);
+  font-weight: 900;
+  font-size: 16px;
+}
+
+.countdown .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.countdown.soon {
+  border-color: #ff6a50;
+  color: #fff;
+  background: #8e2a26;
+  animation: countdown-pulse 1s ease-in-out infinite;
+}
+
+@keyframes countdown-pulse {
+  50% {
+    transform: scale(1.15);
+  }
+}
+
+/* The Hungry Ghost's drain: the stolen stats drift from the hero up to the ghost. */
+.float.drain {
+  color: #c8a8ff;
+  font-size: 20px;
+  animation: drain var(--d-drain, 600ms) ease-in-out forwards;
+}
+
+@keyframes drain {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.6);
+  }
+}
+
+/* ---------- deck button, front menu ---------- */
+
+/* The deck, under the thumb: bottom right of the floor and event screens. */
+.deck-fab {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 110;
+  min-width: 64px;
+  min-height: 52px;
+  padding: 6px 14px;
+  border-radius: 26px;
+  border: 1.5px solid var(--cream);
+  outline: 2px solid var(--navy);
+  background: var(--navy);
+  color: var(--cream);
+  font-family: var(--serif);
+  font-size: 17px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.deck-fab b {
+  font-family: var(--sans);
+  font-size: 14px;
+  margin-left: 4px;
+  opacity: 0.8;
+}
+
+/* The menu button on the title and spirit select. */
+.front-menu {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 90;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(243, 230, 200, 0.55);
+  background: rgba(20, 14, 30, 0.55);
+  color: var(--cream);
+  font-size: 20px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* Worn equipment in the deck view: shown, but quieter than the cards you draw. */
+.deck-card.worn .card {
+  opacity: 0.6;
+}
+
+/* The end screen's deck wraps into a grid across the screen. */
+.end .card-grid {
+  width: 100%;
+}
+
+/* Room under the event panel and the floor for the deck button. */
+.event-backdrop {
+  padding-bottom: 78px;
+}
+
+.floor {
+  padding-bottom: 78px;
 }

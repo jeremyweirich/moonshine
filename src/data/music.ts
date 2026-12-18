@@ -2,6 +2,7 @@ import moonlitMarsh from "../assets/music/moonlit-marsh.mp3";
 import moonlitPentatonic from "../assets/music/moonlit-pentatonic.mp3";
 import nightWandersOn from "../assets/music/night-wanders-on.mp3";
 import starsUnbound from "../assets/music/stars-unbound.mp3";
+import { FINAL_FLOOR, FLOORS_PER_ISLAND } from "./islands";
 
 // Background music. Originals (WAV) are in D:\Music\Games\Zodiac; the MP3s here are encoded from them with
 // ffmpeg (-q:a 5). Each track keeps the prompt it was generated from, for the music box in the card library.
@@ -39,22 +40,35 @@ export const TRACKS = {
   },
 } satisfies Record<string, Track>;
 
-export type MusicCue = "title" | "island1" | "island2" | "island3" | "final";
+export type MusicCue = "title" | "floorsA" | "floorsB" | "islandBoss" | "final";
 
 /** What plays where. */
 export const MUSIC: Record<MusicCue, Track> = {
   title: TRACKS.moonlitPentatonic,
-  island1: TRACKS.nightWandersOn,
-  island2: TRACKS.moonlitMarsh,
-  island3: TRACKS.starsUnbound,
+  floorsA: TRACKS.nightWandersOn,
+  floorsB: TRACKS.moonlitMarsh,
+  islandBoss: TRACKS.starsUnbound,
   final: TRACKS.moonlitPentatonic,
 };
 
+/**
+ * The cue for a floor: each island's boss floor (4, 8, 12) gets the island-boss track; the other floors take turns
+ * between two tracks (1: A, 2: B, 3: A, 5: B, 6: A, …); the final boss has its own.
+ */
+export function floorCue(floor: number): MusicCue {
+  if (floor >= FINAL_FLOOR) return "final";
+  if (floor % FLOORS_PER_ISLAND === 0) return "islandBoss";
+  const before = floor - 1 - Math.floor((floor - 1) / FLOORS_PER_ISLAND);
+  return before % 2 === 0 ? "floorsA" : "floorsB";
+}
+
+const floorsFor = (cue: MusicCue) => Array.from({ length: FINAL_FLOOR - 1 }, (_, i) => i + 1).filter((f) => floorCue(f) === cue);
+
 const CUE_LABEL: Record<MusicCue, string> = {
   title: "Title",
-  island1: "Island 1",
-  island2: "Island 2",
-  island3: "Island 3",
+  floorsA: `Floors ${floorsFor("floorsA").join(", ")}`,
+  floorsB: `Floors ${floorsFor("floorsB").join(", ")}`,
+  islandBoss: `Island boss floors (${floorsFor("islandBoss").join(", ")})`,
   final: "Final boss",
 };
 

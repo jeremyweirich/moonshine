@@ -3,7 +3,7 @@
 Every non-fight node on a floor is an event. Floor rules (3 events and 1 fight, open every event, reopen freely until you leave) are in [SPEC.md §2](SPEC.md#2-run-structure).
 
 - Floor 1 always has **Recruit**, **Chest** and a **Blessing**: there is no gold yet, so it offers only free things.
-- Every other floor draws 3 different events from the pool below. Recruit is forced on floors 1 and 3 of every island.
+- Every other floor draws 3 different events from the pool below. Floors 1 and 3 of every island always have a hero event: Recruit on island 1, a Hero shop on island 2, and on island 3 a Hero shop (floor 9) then the Golden promotion (floor 11).
 - Story events (the penguin chain) take one of the 3 event slots on their floor.
 - Prices: common 25–75g, uncommon 50–100g, rare 75–150g.
 - Island 1 never offers rare cards (shops, chests, recruits). Rares can still turn up there as temporary cards from boss mechanics.
@@ -12,7 +12,9 @@ Every non-fight node on a floor is an event. Floor rules (3 events and 1 fight, 
 
 | Event | Current version |
 |---|---|
-| **Recruit** | Choose 1 of 3 heroes, free. Rarity weighted by island; on floor 1, common heroes only. Appears on floors 1 and 3 of every island (so twice per island). |
+| **Recruit** (island 1) | Choose 1 of 3 heroes, free. Rarity weighted by island; on floor 1, common heroes only. Appears on floors 1 and 3. Every recruit after the run's first (floor 1) has one free refresh: 3 new heroes in place of the first 3, so you see 6 in all. No more refreshes after that. |
+| **Hero shop** (islands 2 and 3) | 3 heroes for sale, priced by rarity like the card shop; buy as many as you can afford. One free refresh per visit (3 new heroes). Takes Recruit's place on floors 5, 7 and 9. |
+| **Golden promotion** (island 3, floor 11) | Pick one hero in your deck: an unpromoted hero is promoted, or a promoted hero gets +1 equipment slot for the rest of the run. One pick. |
 | **Card shop** | 3 cards for sale; rarity weighted by island. |
 | **Equipment shop** | 3 different equipment cards for sale; rarity weighted by island. |
 | **Blacksmith** | Upgrade cards (not heroes). Only upgradable cards are shown; tap one to upgrade it. The first upgrade at each blacksmith is free (leaving and coming back doesn't give another). After that, each paid upgrade costs 20, then 40, 60, … (+20 each time). The price climbs across the whole run, and free upgrades don't raise it. Example: visit 1 is free, then 20; visit 2 is free, then 40, then 60; visit 3 is free, then 80. |
@@ -101,4 +103,4 @@ It stares at the hero. The hero stares at it. The penguin unhinges its jaw like 
 
 ## 4. Later
 
-Path forks on islands 2–3 (a choice between two events, such as blacksmith vs card shop) · a free-promotion event · selling heroes · per-island recruit variants (island 1: choose 1 of 3 commons with 2 rerolls per run; island 2: a hero shop with selling; island 3: a hero shop, then a free promotion) · chest variants (one card with 3 rerolls; 2 cards, yes or no to each) · act- and island-specific events · more spirit merchants and each spirit's unique encounter · a final gold sink before the last boss. Blessings are in [BLESSINGS.md](BLESSINGS.md).
+Path forks on islands 2–3 (a choice between two events, such as blacksmith vs card shop) · selling heroes · chest variants (one card with 3 rerolls; 2 cards, yes or no to each) · act- and island-specific events · more spirit merchants and each spirit's unique encounter · a final gold sink before the last boss. Blessings are in [BLESSINGS.md](BLESSINGS.md).

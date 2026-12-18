@@ -33,7 +33,9 @@ export const SPIRIT_CARDS: CardDef[] = [
   starter("goat", "headbutt", "Headbutt", "earth", { cost: 1, target: "enemy", effects: [hit(5), { k: "push", n: 1 }] }, { effects: [hit(5), { k: "push", n: 2 }] }),
   starter("monkey", "monkeySee", "Monkey See, Monkey Do", "metal", { cost: 1, effects: [{ k: "echo" }] }, { cost: 0 }),
   starter("rooster", "blast", "Blast", "fire", { cost: 1, target: "enemy", exhaust: true, effects: [hit(15)] }, { effects: [hit(30)] }),
-  starter("dog", "guard", "Guard", "earth", { cost: 1, target: "ally", effects: [{ k: "shield", n: 8 }] }, { effects: [{ k: "shield", n: 12 }] }),
+  starter("dog", "guard", "Guard", "earth", { cost: 1, target: "ally", effects: [{ k: "shield", n: 8 }, { k: "starlight", n: 5 }] }, {
+    effects: [{ k: "shield", n: 12 }, { k: "starlight", n: 5 }],
+  }),
   starter("pig", "gorge", "Gorge", "earth", { cost: 0, x: true, target: "ally", effects: [{ k: "buff", atk: 2, hp: 2, times: 0, x: true }] }, {
     effects: [{ k: "buff", atk: 2, hp: 2, times: 1, x: true }],
   }),

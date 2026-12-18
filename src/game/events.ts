@@ -1,6 +1,7 @@
 import type { BeastKind } from "../data/beasts";
 import { ALL_CARDS, cardDef } from "../data/cards";
 import { BLESSINGS, OFFERS_PER_EVENT } from "../data/events";
+import { islandOf } from "../data/islands";
 import { BUILT_POOLS, signaturePool, SPIRIT_MECHANICS } from "../data/mechanics";
 import { TUNING } from "../data/tuning";
 import { canUpgrade, isHero } from "./cards";
@@ -45,24 +46,60 @@ export function offerPool(run: RunState, category: CardDef["category"]): CardDef
   return ALL_CARDS.filter((c) => c.category === category && c.pool && pools.has(c.pool) && !(c.unique && run.deck.some((d) => d.id === c.id)));
 }
 
-export function openEvent(run: RunState, node: number, kind: EventKind, island: number): EventState {
-  const rng = new Rng(run.rng);
-  let defs: CardDef[] = [];
+/** Shops charge for each offer; recruit and chest give one away. */
+export const isShop = (kind: EventKind) => kind === "cardShop" || kind === "equipShop" || kind === "heroShop";
+
+/** The cards an event offers, leaving out `skip` (card ids already offered this visit). */
+function drawOffers(run: RunState, kind: EventKind, island: number, rng: Rng, skip: string[] = []): Offer[] {
+  let pool: CardDef[] = [];
   const weights = TUNING.rarityWeights[island - 1];
   // A hero you already have promoted can't get any better, so it isn't offered again.
-  if (kind === "recruit") {
-    const heroes = offerPool(run, "hero").filter((h) => !run.deck.some((c) => c.id === h.id && c.up));
-    defs = pickCards(heroes, OFFERS_PER_EVENT, run.floor === 1 ? TUNING.firstRecruitWeights : weights, rng);
-  } else if (kind === "cardShop" || kind === "chest") defs = pickCards(offerPool(run, "standard"), OFFERS_PER_EVENT, weights, rng);
-  else if (kind === "equipShop") defs = pickCards(offerPool(run, "equipment"), OFFERS_PER_EVENT, weights, rng);
-  const shop = kind === "cardShop" || kind === "equipShop";
-  const offers: Offer[] = defs.map((def) => ({
+  if (kind === "recruit" || kind === "heroShop") pool = offerPool(run, "hero").filter((h) => !run.deck.some((c) => c.id === h.id && c.up));
+  else if (kind === "cardShop" || kind === "chest") pool = offerPool(run, "standard");
+  else if (kind === "equipShop") pool = offerPool(run, "equipment");
+  const defs = pickCards(
+    pool.filter((d) => !skip.includes(d.id)),
+    OFFERS_PER_EVENT,
+    kind === "recruit" && run.floor === 1 ? TUNING.firstRecruitWeights : weights,
+    rng,
+  );
+  return defs.map((def) => ({
     card: { uid: run.nextUid++, id: def.id, up: false },
-    price: shop ? price(def.rarity, rng) : 0,
+    price: isShop(kind) ? price(def.rarity, rng) : 0,
     sold: false,
   }));
+}
+
+export function openEvent(run: RunState, node: number, kind: EventKind, island: number): EventState {
+  const rng = new Rng(run.rng);
+  const offers = drawOffers(run, kind, island, rng);
   run.rng = rng.state;
-  return { node, kind, offers, taken: false, freeUsed: false };
+  // Every pick-a-hero after the run's first, and every hero shop, can swap its offers once.
+  const refresh = kind === "heroShop" || (kind === "recruit" && run.floor > 1);
+  return { node, kind, offers, taken: false, freeUsed: false, ...(refresh ? { refresh } : {}) };
+}
+
+/** Swaps the offers for new ones (none of them offered before this visit). Once per visit, before a recruit is taken. */
+export function refreshOffers(run: RunState): boolean {
+  const ev = run.event!;
+  if (!ev.refresh || ev.taken) return false;
+  const rng = new Rng(run.rng);
+  ev.offers = drawOffers(run, ev.kind, islandOf(run.floor), rng, ev.offers.map((o) => o.card.id));
+  run.rng = rng.state;
+  ev.refresh = false;
+  return true;
+}
+
+/** The golden promotion, once: an unpromoted hero is promoted, a promoted one gets another equipment slot. */
+export function goldenPromotion(run: RunState, uid: number): boolean {
+  const ev = run.event!;
+  const hero = run.deck.find((c) => c.uid === uid);
+  if (ev.kind !== "promotion" || ev.taken || !hero || !isHero(hero)) return false;
+  if (hero.up) hero.slots = (hero.slots ?? 0) + 1;
+  else hero.up = true;
+  ev.taken = true;
+  ev.promoted = uid;
+  return true;
 }
 
 /** A blessing: one pick, for now just gold. */
@@ -85,7 +122,7 @@ export function takeOffer(run: RunState, i: number): boolean {
   if (!offer || offer.sold || ev.taken || offer.price > run.gold || ownedUnique(run, offer.card)) return false;
   run.gold -= offer.price;
   offer.sold = true;
-  if (ev.kind === "recruit" || ev.kind === "chest") ev.taken = true;
+  if (!isShop(ev.kind)) ev.taken = true;
   gainCard(run, offer.card);
   return true;
 }

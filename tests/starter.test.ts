@@ -175,6 +175,17 @@ describe("Heal and Overgrowth", () => {
 });
 
 describe("other starter effects", () => {
+  it("Guard: Shield on a hero, and Starlight restores your own HP up to your max", () => {
+    let s = placeHeroes(fight(), card("knight"));
+    s.playerHp = 10;
+    s = cast(s, card("guard"), on(s.heroes[0]));
+    expect(s.heroes[0].shield).toBe(8);
+    expect(s.playerHp).toBe(15);
+    s.playerHp = s.maxHp - 2;
+    expect(cast(s, card("guard", true), on(s.heroes[0])).playerHp).toBe(s.maxHp);
+    expect(cardText(card("guard"))).toBe("A hero gets 8 shield. Starlight 5.");
+  });
+
   it("Scurry: the drawn card costs 2 less until played", () => {
     let s = fight();
     const spear = card("rummage");

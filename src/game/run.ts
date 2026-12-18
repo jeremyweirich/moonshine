@@ -1,10 +1,10 @@
 import { starterDeck } from "../data/cards";
-import { EVENT_POOL, FIXED_FLOORS, RECRUIT_FLOORS } from "../data/events";
+import { EVENT_POOL, FIXED_FLOORS, HERO_EVENTS, RECRUIT_FLOORS } from "../data/events";
 import { BOSS_POOLS } from "../data/enemies";
 import { FINAL_FIGHT, FLOOR_FIGHTS, fightDef, withBoss } from "../data/fights";
 import { FINAL_FLOOR, islandOf, LAST_FLOOR, localFloor } from "../data/islands";
 import { TUNING } from "../data/tuning";
-import { gainCard, offerPool, openEvent, removeCard, takeBlessing, takeOffer, upgradeCard } from "./events";
+import { gainCard, goldenPromotion, offerPool, openEvent, refreshOffers, removeCard, takeBlessing, takeOffer, upgradeCard } from "./events";
 import { addToHand, endTurn, forceWin, playCard, resolveChoice, startFight } from "./fight";
 import { isEquipment, isHero, level } from "./cards";
 import { Rng } from "./rng";
@@ -48,16 +48,17 @@ export function newRun(seed: number, spirit = "ox"): RunState {
   return run;
 }
 
-/** Three distinct events (fixed on floor 1; Recruit forced on floors 1 and 3 of each island) and the floor's fight. */
+/** Three distinct events (fixed on floor 1; a hero event forced on floors 1 and 3 of each island) and the floor's fight. */
 export function makeFloor(run: RunState, floor: number): FloorNode[] {
   if (floor >= FINAL_FLOOR) return [{ kind: "fight", fightId: FINAL_FIGHT.id, done: false }];
   const rng = new Rng(run.rng);
-  const recruit = RECRUIT_FLOORS.includes(localFloor(floor));
+  const slot = RECRUIT_FLOORS.indexOf(localFloor(floor));
+  const heroEvent = slot >= 0 ? HERO_EVENTS[islandFor(floor) - 1][slot] : undefined;
   let kinds: FloorNode["kind"][];
   if (FIXED_FLOORS[floor]) kinds = rng.shuffle([...FIXED_FLOORS[floor]]);
   else {
-    kinds = rng.shuffle([...EVENT_POOL]).slice(0, recruit ? 2 : 3);
-    if (recruit) kinds.splice(rng.int(kinds.length + 1), 0, "recruit");
+    kinds = rng.shuffle([...EVENT_POOL]).slice(0, heroEvent ? 2 : 3);
+    if (heroEvent) kinds.splice(rng.int(kinds.length + 1), 0, heroEvent);
   }
   const bossId = drawBoss(run, islandFor(floor), rng);
   run.rng = rng.state;
@@ -100,6 +101,18 @@ export function closeEvent(prev: RunState): RunState {
 export function eventTake(prev: RunState, offer: number): RunState {
   const run = clone(prev);
   return takeOffer(run, offer) ? run : prev;
+}
+
+/** Swaps the offers for new ones, once per visit (recruit after the first, hero shops). */
+export function eventRefresh(prev: RunState): RunState {
+  const run = clone(prev);
+  return refreshOffers(run) ? run : prev;
+}
+
+/** The golden promotion: promote a hero, or give a promoted one another equipment slot. */
+export function eventPromote(prev: RunState, uid: number): RunState {
+  const run = clone(prev);
+  return goldenPromotion(run, uid) ? run : prev;
 }
 
 export function eventBless(prev: RunState, i: number): RunState {
@@ -174,11 +187,16 @@ export function collectWin(prev: RunState): RunState {
 /** The island reward for beating this floor's boss: extra actions or draws per turn for the rest of the run. */
 export const bossReward = (floor: number) => TUNING.bossRewards[floor];
 
-/** After a loss: restore the run exactly as it was before the fight, count the loss, and start again. */
-export function retryFight(prev: RunState): RunResult {
-  const run = clone(prev.snapshot!);
+/**
+ * After a loss, or when you give up on a fight: restore the run exactly as it was before the fight, count the loss,
+ * and go back to the floor. The fight is still there to try again.
+ */
+export function leaveLostFight(prev: RunState): RunState {
+  if (!prev.snapshot) return prev;
+  const run = clone(prev.snapshot);
   run.losses = prev.losses + 1;
-  return enterFight(run, prev.fightNode!);
+  run.screen = "floor";
+  return run;
 }
 
 export function nextFloor(prev: RunState): RunState {
@@ -192,8 +210,8 @@ export function nextFloor(prev: RunState): RunState {
 
 // ---------- gear (out of combat) ----------
 
-/** Equipment points a hero card can wear: 1, or 2 when promoted. */
-export const heroSlots = (hero: CardInst) => level(hero).hero?.slots ?? 0;
+/** Equipment points a hero card can wear: 1, or 2 when promoted, plus any from the golden promotion. */
+export const heroSlots = (hero: CardInst) => (level(hero).hero?.slots ?? 0) + (hero.slots ?? 0);
 export const gearOn = (run: RunState, heroUid: number) => run.deck.filter((c) => c.on === heroUid);
 /** Each piece costs its card cost in points. */
 export const pointsUsed = (run: RunState, heroUid: number) => gearOn(run, heroUid).reduce((n, g) => n + level(g).cost, 0);

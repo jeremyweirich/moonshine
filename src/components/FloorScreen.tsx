@@ -5,9 +5,9 @@ import { BLESSINGS, eventInfo } from "../data/events";
 import { TUNING } from "../data/tuning";
 import { fightDef, withBoss } from "../data/fights";
 import { FINAL_FLOOR, islandOf, ISLANDS, LAST_FLOOR } from "../data/islands";
-import { cardName } from "../game/cards";
-import { canSmith, ownedUnique, promotes, smithPrice, troughPrice } from "../game/events";
-import { floorCleared } from "../game/run";
+import { cardName, isHero, sortDeck } from "../game/cards";
+import { canSmith, isShop, ownedUnique, promotes, smithPrice, troughPrice } from "../game/events";
+import { floorCleared, heroSlots } from "../game/run";
 import type { CardInst, EventKind, RunState } from "../game/types";
 import { BeastMask } from "./BeastMask";
 import { eventArtFor } from "./art/eventArt";
@@ -80,6 +80,8 @@ export function FloorScreen({ run, onOpen, onNext }: { run: RunState; onOpen: (i
 interface EventProps {
   run: RunState;
   onTake: (i: number) => void;
+  onRefresh: () => void;
+  onPromote: (uid: number) => void;
   onBless: (i: number) => void;
   onUpgrade: (uid: number) => void;
   onRemove: (uid: number) => void;
@@ -87,10 +89,11 @@ interface EventProps {
   onClose: () => void;
 }
 
-export function EventPanel({ run, onTake, onBless, onUpgrade, onRemove, onCard, onClose }: EventProps) {
+export function EventPanel({ run, onTake, onRefresh, onPromote, onBless, onUpgrade, onRemove, onCard, onClose }: EventProps) {
   const ev = run.event!;
   const info = eventInfo(ev.kind, run.spirit);
   const [chosen, setChosen] = useState<CardInst | null>(null);
+  const [crowning, setCrowning] = useState<CardInst | null>(null);
   const smith = ev.kind === "blacksmith";
   const deckService = ev.kind === "blacksmith" || ev.kind === "trough";
   const cost = ev.kind === "blacksmith" ? smithPrice(run) : ev.kind === "trough" ? troughPrice(run) : 0;
@@ -98,7 +101,7 @@ export function EventPanel({ run, onTake, onBless, onUpgrade, onRemove, onCard, 
   const verb = smith ? "Upgrade" : info.spirit === "pig" ? "Feed" : "Remove";
   const costLabel = cost ? `${cost}g` : "Free";
   return (
-    <div className="backdrop">
+    <div className="backdrop event-backdrop">
       <div className="panel event-panel" role="dialog" aria-label={info.name}>
         <div className="panel-head">
           <div className="title">
@@ -127,14 +130,16 @@ export function EventPanel({ run, onTake, onBless, onUpgrade, onRemove, onCard, 
               </div>
             ))}
           </div>
+        ) : ev.kind === "promotion" ? (
+          <GoldenPromotion run={run} onPick={setCrowning} />
         ) : deckService ? (
           <DeckService cards={smith ? run.deck.filter(canSmith) : run.deck} verb={verb.toLowerCase()} costLabel={costLabel} onPick={setChosen} />
         ) : ev.offers.length === 0 ? (
-          <p className="muted">{ev.kind === "recruit" ? "Every hero you could recruit is already promoted." : "Nothing on offer."}</p>
+          <p className="muted">{ev.kind === "recruit" || ev.kind === "heroShop" ? "Every hero you could get is already promoted." : "Nothing on offer."}</p>
         ) : (
           <div className="offers">
             {ev.offers.map((o, i) => {
-              const shop = ev.kind === "cardShop" || ev.kind === "equipShop";
+              const shop = isShop(ev.kind);
               const label = o.sold
                 ? shop
                   ? "Sold"
@@ -157,7 +162,38 @@ export function EventPanel({ run, onTake, onBless, onUpgrade, onRemove, onCard, 
             })}
           </div>
         )}
+        {ev.refresh && !ev.taken && ev.offers.length > 0 && (
+          <div className="actions">
+            <button onClick={onRefresh}>Refresh · show 3 new heroes (free, once)</button>
+          </div>
+        )}
       </div>
+      {crowning && (
+        <Modal title={crowning.up ? `+1 slot for ${cardName(crowning)}?` : `Promote ${cardName(crowning)}?`} onClose={() => setCrowning(null)}>
+          <div className="detail-cards">
+            <div>
+              <CardView card={crowning} />
+              <span className="muted small">Now</span>
+            </div>
+            <div className="current">
+              <CardView card={{ ...crowning, up: true, slots: (crowning.slots ?? 0) + (crowning.up ? 1 : 0) }} />
+              <span className="muted small">{crowning.up ? `${heroSlots(crowning) + 1} equipment slots` : "Promoted"}</span>
+            </div>
+          </div>
+          <div className="actions">
+            <button onClick={() => setCrowning(null)}>Cancel</button>
+            <button
+              className="primary"
+              onClick={() => {
+                onPromote(crowning.uid);
+                setCrowning(null);
+              }}
+            >
+              {crowning.up ? "Add a slot" : "Promote"}
+            </button>
+          </div>
+        </Modal>
+      )}
       {chosen && (
         <Modal title={`${verb} ${cardName(chosen)}?`} onClose={() => setChosen(null)}>
           {smith ? (
@@ -198,6 +234,29 @@ export function EventPanel({ run, onTake, onBless, onUpgrade, onRemove, onCard, 
   );
 }
 
+/** The golden promotion: tap a hero to promote it, or to give a promoted one another equipment slot. One pick. */
+function GoldenPromotion({ run, onPick }: { run: RunState; onPick: (c: CardInst) => void }) {
+  const ev = run.event!;
+  const heroes = sortDeck(run.deck.filter(isHero));
+  if (ev.taken) {
+    const hero = run.deck.find((c) => c.uid === ev.promoted);
+    return <p>{hero ? `${cardName(hero)} has been crowned.` : "The crown has been given."}</p>;
+  }
+  return (
+    <>
+      <p>Tap a hero: an unpromoted hero is promoted, a promoted one gets another equipment slot.</p>
+      <div className="card-grid">
+        {heroes.map((c) => (
+          <div key={c.uid} className="deck-card">
+            <CardView card={c} onClick={() => onPick(c)} />
+            <span className="caption">{c.up ? `+1 slot (${heroSlots(c)} → ${heroSlots(c) + 1})` : "Promote"}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function DeckService({ cards, verb, costLabel, onPick }: { cards: CardInst[]; verb: string; costLabel: string; onPick: (c: CardInst) => void }) {
   if (!cards.length) return <p className="muted">Nothing left to {verb}.</p>;
   return (
@@ -206,7 +265,7 @@ function DeckService({ cards, verb, costLabel, onPick }: { cards: CardInst[]; ve
         Tap a card to {verb} it. Next one: <b>{costLabel}</b>
       </p>
       <div className="card-grid">
-        {cards.map((c) => (
+        {sortDeck(cards).map((c) => (
           <CardView key={c.uid} card={c} onClick={() => onPick(c)} />
         ))}
       </div>
@@ -234,7 +293,7 @@ export function EndScreen({ run, onNew, onCard }: { run: RunState; onNew: () => 
       </div>
       <h2>Final deck</h2>
       <div className="card-grid">
-        {run.deck.map((c) => (
+        {sortDeck(run.deck).map((c) => (
           <CardView key={c.uid} card={c} onClick={() => onCard(c)} />
         ))}
       </div>

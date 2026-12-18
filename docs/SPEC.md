@@ -47,7 +47,7 @@ Played mostly on a phone: portrait, about 390×844, touch only. On desktop the s
 - The floor is cleared when the fight is won and all 3 events have been opened.
 - Events on a floor never repeat.
 - Islands differ in their numbers (enemy stats, gold, shop rarity) and in their look (§11).
-- The player has HP (§4.6). Losing a fight never ends the run: the game goes back to just before that fight, and the player tries again.
+- The player has HP (§4.6). Losing a fight never ends the run: the game goes back to just before that fight, back on the floor screen, and the player can try it again when ready.
 
 ## 3. Deck and turn rules
 
@@ -96,7 +96,8 @@ A hit on a hero (or an enemy) is checked against, in order: **Ward** (negates th
 - Each fight is a script: which enemies arrive on which round, ending with a boss. The boss arrives after 4–8 rounds, later on later islands. Each floor has its own fight.
 - **Win**: the boss dies. Any other enemies still on the board flee.
 - **Lose**: the player's HP hits 0, or a hidden round cap is reached (20 rounds). Fights are tuned so the boss or the player is dead by about round 10. The cap is a safety net, not a mechanic, so it isn't shown.
-- **On a loss**, the run goes back exactly to just before the fight: deck, gold, HP and random state. A "Fight lost: retry" screen starts the fight again, with no penalty. Because the random state goes back too, the draws come out the same unless the player plays differently. Losses are counted and shown on the end screen.
+- **On a loss**, the run goes back exactly to just before the fight: deck, gold, HP and random state. A "Fight lost" screen sends the player back to the floor screen, where the fight is still waiting (the player can shop or change gear first). Because the random state goes back too, the draws come out the same unless the player plays differently. Losses are counted and shown on the end screen.
+- **Abandon fight** (in the menu, during a fight): gives up the fight in progress. It counts as a loss and works the same way.
 - The boss speed bonus (§4.6) is the real clock.
 
 ### 4.6 Gold from fights
@@ -137,39 +138,39 @@ Stats: cost, attack, HP, number of attacks (usually 1), equipment slots, rarity,
 
 ## 6. Enemies
 
-Stats: attack, HP, number of attacks, and whether it's a boss or a goblin, plus a line of flavor. The aim is around 5 regular types (small and fast, big and slow, tanky, multi-attack…), a pool of bosses for each island, a final boss and the treasure goblin. Enemy stats scale up with the island, and with the floor within an island. The boss pools, zodiac nightmares and enemy keywords (Summon, Haste, Explode, Steal) are in [ENEMIES.md](ENEMIES.md). Regular enemies will need abilities too (summons tanky allies, gains attack when allies die, hits the 3 leftmost heroes, hits random heroes, sweep attacks, poisons heroes).
+Stats: attack, HP, number of attacks, and whether it's a boss or a goblin. Enemies have no flavor text. The aim is around 5 regular types (small and fast, big and slow, tanky, multi-attack…), a pool of bosses for each island, a final boss and the treasure goblin. Enemy stats scale up with the island, and with the floor within an island. The boss pools, zodiac nightmares and enemy keywords (Summon, Haste, Explode, Steal) are in [ENEMIES.md](ENEMIES.md). Regular enemies will need abilities too (summons tanky allies, gains attack when allies die, hits the 3 leftmost heroes, hits random heroes, sweep attacks, poisons heroes).
 
 Current roster (placeholder numbers):
 
-| Enemy | Atk / HP | Attacks | Role | Flavor |
-|---|---|---|---|---|
-| Imp | 1 / 4 | 2 | small, fast | A giggle in the dark that bites twice. |
-| Brute | 5 / 14 | 1 | big, slow | The weight on your chest at 3 a.m. |
-| Shellback | 1 / 20 | 1 | tanky | A dread that hides and will not leave. |
-| Wisp | 1 / 5 | 3 | multi-attack | A cold flicker that lands three small cuts. |
-| Hound | 3 / 8 | 1 | plain | The thing that chases you in dreams. |
-| Dusk Maw | 5 / 45 | 1 | boss, island 1 | It swallowed the sun, and it is still hungry. |
-| Storm Wyrm | 4 / 40 | 2 | boss, island 2 | A thunderhead with teeth, coiled through the clouds. |
-| Void Eye | 7 / 55 | 1 | boss, island 3 | It watches from between the stars. |
-| The Calamity | 6 / 80 | 2 | final boss | The eclipse that tore the spirits from the sky. |
-| Treasure Goblin | 0 / 70 | 0 | goblin | Not a nightmare, exactly. Just greedy. |
+| Enemy | Atk / HP | Attacks | Role |
+|---|---|---|---|
+| Imp | 1 / 4 (attack 2 from island 2) | 2 | small, fast |
+| Brute | 5 / 14 | 1 | big, slow |
+| Shellback | 1 / 20 | 1 | tanky |
+| Wisp | 1 / 5 | 3 | multi-attack |
+| Hound | 3 / 8 | 1 | plain |
+| Bosses | see [ENEMIES.md](ENEMIES.md) | | one per floor, from the island's pool |
+| The Calamity | 6 / 80 | 1, +1 each round | final boss |
+| Treasure Goblin | 0 / 70 | 0 | goblin |
+
+Every enemy's HP is multiplied by 3 on top of the island scaling, and island 3 bosses (the final boss too) by 2 more.
 
 Current fight scripts, until the sheet's Enemies tab is filled in ("R2: 2 imps" means two imps arrive on round 2; G marks a fight with a goblin):
 
 | Floor | Fight | Script |
 |---|---|---|
-| 1 | Ambush at dusk | R1 imp · R2 hound · R3 2 imps · R4 Dusk Maw |
-| 2 | Long shadows (G) | R1 hound · R2 imp · R3 shellback · R4 wisp · R5 Dusk Maw |
-| 3 | Red horizon | R1 2 imps · R2 brute · R4 hound · R5 Dusk Maw |
-| 4 | The Maw (G) | R1 hound · R2 wisp · R3 brute · R5 2 imps · R6 Dusk Maw |
-| 5 | Cloudbank | R1 2 imps · R2 hound · R3 wisp · R5 Storm Wyrm |
-| 6 | Thunderhead (G) | R1 hound · R2 shellback · R3 imp · R4 brute · R6 Storm Wyrm |
-| 7 | Hailstorm | R1 wisp · R2 wisp · R3 brute · R5 hound, imp · R6 Storm Wyrm |
-| 8 | Eye of the storm (G) | R1 hound, imp · R2 shellback · R3 brute · R5 2 wisps · R7 Storm Wyrm |
-| 9 | Starfall | R1 hound · R2 2 imps · R3 brute · R5 wisp · R6 Void Eye |
-| 10 | Dark between stars (G) | R1 shellback · R2 hound · R3 wisp · R4 brute · R6 2 imps · R7 Void Eye |
-| 11 | Constellation | R1 imp, hound · R2 brute · R4 2 wisps · R5 shellback · R7 Void Eye |
-| 12 | The Void Eye (G) | R1 2 hounds · R2 brute · R3 wisp · R5 brute · R6 2 imps · R8 Void Eye |
+| 1 | Ambush at dusk | R1 imp · R2 hound · R3 2 imps · R4 boss |
+| 2 | Long shadows (G) | R1 hound · R2 imp · R3 shellback · R4 wisp · R5 boss |
+| 3 | Red horizon | R1 2 imps · R2 brute · R4 hound · R5 boss |
+| 4 | The Maw (G) | R1 hound · R2 wisp · R3 brute · R5 2 imps · R6 boss |
+| 5 | Cloudbank | R1 2 imps · R2 hound · R3 wisp · R5 boss |
+| 6 | Thunderhead (G) | R1 hound · R2 shellback · R3 imp · R4 brute · R6 boss |
+| 7 | Hailstorm | R1 wisp · R2 wisp · R3 brute · R5 hound, imp · R6 boss |
+| 8 | Eye of the storm (G) | R1 hound, imp · R2 shellback · R3 brute · R5 2 wisps · R7 boss |
+| 9 | Starfall | R1 hound · R2 2 imps · R3 brute · R5 wisp · R6 boss |
+| 10 | Dark between stars (G) | R1 shellback · R2 hound · R3 wisp · R4 brute · R6 2 imps · R7 boss |
+| 11 | Constellation | R1 imp, hound · R2 brute · R4 2 wisps · R5 shellback · R7 boss |
+| 12 | The Void Eye (G) | R1 2 hounds · R2 brute · R3 wisp · R5 brute · R6 2 imps · R8 boss |
 | Final | The Calamity | R1 hound, imp · R2 brute · R3 2 wisps · R4 shellback · R5 brute, hound · R6 2 imps · R8 The Calamity |
 
 When the Enemies tab is filled in, each Round cell is a list of enemies ("2 imp, hound"), the boss arrives the round after the last filled round, and a goblin fight is marked in its own column.
@@ -199,6 +200,8 @@ Card types: **Hero**, **Equipment**, **Action** and **Nightmare**.
 - **Keep**: stays in hand at the end of the turn.
 - **Unique**: you can own only one copy, and it takes effect only once per fight. Events don't offer a unique card you already own, and a second copy can't be taken. If you somehow end up with two, the second one played costs its actions and does nothing.
 - **X cost**: spends all your remaining actions; X is how many. Playable with 0 actions.
+- **Starlight X**: you (the spirit) recover X HP, up to your max HP. It's how a card heals the player, and it never heals a hero. Guard (Dog's starter card) has Starlight 5.
+- Tapping a card shows a one-line reminder for each keyword in its text.
 
 Package keywords (Shield, Ward, Heal, Regrow, Overgrowth, Heft, Poison, Chill and the rest) are defined in [MECHANICS.md](MECHANICS.md).
 
@@ -237,6 +240,7 @@ From top to bottom:
 
 - Cards show rarity as a small gem on the top-right corner (grey common, blue uncommon, gold rare; none on starter or nightmare cards). A green name means upgraded.
 - Heroes stand on the island in a parchment frame with their portrait, name and stats. Enemies are painted sprites in the sky above them. Bosses wear a gold crown and glow; the goblin glows green-gold.
+- A boss with a countdown (the Midnight Bell's toll, the Fusewick's next Firecracker, …) shows it as a badge on its top-left corner: an hourglass and the number of rounds left (cards for a count of cards played), red when it's next. The tag under it says what's coming ("Toll in 2").
 
 ### 9.1 Playing cards (press, drag, release)
 
@@ -255,6 +259,7 @@ From top to bottom:
 - At 1x speed, a full phase with a few units takes about 2 seconds. Keep it snappy.
 - New arrivals slide or fade in at the start of the round, after the battle phase, so the player sees them before choosing cards.
 - Speed control: 1x / 2x / 4x / instant, remembered between visits.
+- A unit that changes places slides to its new spot. A hero headbutted by Mischief gets charged, then cartwheels to the back of the row. Stats a boss drains (The Hungry Ghost) drift visibly from the hero to the boss.
 - Attack order shows as a small number over each unit during the phases.
 - Each Dawn effect pops a small gold ☀ over its hero just before it resolves, and Dusk gets a banner like the other phases. Lasting fight effects show as small chips under the fight info: "☀ Dawn at Dusk" for Second Sunrise, and a countdown for each pending "after N Dawn effects" card.
 
@@ -266,7 +271,9 @@ From top to bottom:
 - **Floor screen**: the floor's 4 nodes as 4 tall parchment tiles in a row (3 events and the fight), each with a painted emblem (the fight shows its boss; a spirit merchant shows its mask), a name and one line of text. Finished nodes get a wax seal, and a won fight is greyed out. Tap one to enter it.
 - **Event screen**: a panel over the floor screen with the event's offers side by side (e.g. 3 cards), a button under each (Buy 50g / Take / Upgrade / Remove / Feed), and a close button.
 - **Island reward**: after the floor 4 and floor 8 bosses, a short banner announces the new action or extra draw.
-- Gold, HP and a Deck button (shows the whole deck) are on every screen.
+- Gold and HP are on every screen. The **Deck** button sits at the bottom right, under the thumb, on the floor and event screens (in a fight it's in the top bar). The deck is always shown in this order: heroes; then equipment, worn pieces first (faded, with "On <hero>"), then the rest; then actions; then nightmares. Within each group, rare to common, then costliest first.
+- The **menu** (☰) is also on the title and spirit select, with only the settings (battle speed, music).
+- The **end screen** shows the final deck as a grid.
 
 ## 11. Art direction
 
@@ -276,7 +283,7 @@ The look is "round 4": IM Fell English type, parchment panels with ink borders, 
   - Sunset Isle: dusk sky, the sun setting behind the island, a stone lantern.
   - Cloud Isle: daylight, banks of cumulus, a waterfall off the edge.
   - Astral Isle: the title's night sky, nebulae, constellations, glowing crystals. Enemies get a pale rim so they read against the dark.
-- **Enemies**: watercolor-and-ink sprites with an idle motion (hover, breathe, float, flicker). Tapping one shows its sprite, flavor line and stats.
+- **Enemies**: watercolor-and-ink sprites with an idle motion (hover, breathe, float, flicker). Every boss has its own sprite, so it can be told apart at a glance. Tapping one shows its sprite, its rules and stats.
 - **Heroes**: a starting hero uses its spirit's mask; other heroes have painted portraits.
 - **Cards**: the frame shows the type. Heroes: an arched navy frame, with attack and HP on the portrait's corners. Actions: a square crimson-ink frame. Equipment: a chamfered bronze plate with rivets. Nightmares: a torn, ink-blotted frame in bruised violet. The footer shows the type, the hero's equipment slots as diamonds, and the element badge: Wood a green leaf, Fire a red flame, Earth an ochre mountain, Metal a silver bell, Water a blue drop, Astral a star, and an empty ring for colorless. The element also tints the top of the parchment.
 - **Starter cards**: each shows its spirit in action, once there's card art.

@@ -5,6 +5,7 @@ import { BOSS_POOLS, enemyDef } from "../src/data/enemies";
 import { TUNING } from "../src/data/tuning";
 import { levelText } from "../src/game/cards";
 import { discardHand, drawCards } from "../src/game/deck";
+import { countdown } from "../src/game/bosses";
 import { endTurn, playCard, power, startFight, type FightOptions } from "../src/game/fight";
 import { makeFloor, newRun } from "../src/game/run";
 import type { Arrival, CardInst, FightState, PlayTarget, Step } from "../src/game/types";
@@ -22,6 +23,11 @@ const filler = (n: number) => Array.from({ length: n }, () => card("rummage"));
 function fight(script: Arrival[] | string, opts: FightOptions = {}): FightState {
   const s = typeof script === "string" ? [{ round: 1, enemyId: script }] : script;
   return startFight(filler(10), { id: "test", name: "Test", island: 1, scale: 1, goblin: false, script: s }, 7, opts).state;
+}
+
+/** A fight on another island, at scale 1. */
+function islandFight(island: number, id: string): FightState {
+  return startFight(filler(10), { id: "test", name: "Test", island, scale: 1, goblin: false, script: [{ round: 1, enemyId: id }] }, 7).state;
 }
 
 function play(s: FightState, c: CardInst, target: PlayTarget = { k: "none" }): FightState {
@@ -46,6 +52,16 @@ const count = (s: FightState, id: string) => allCards(s).filter((c) => c.id === 
 const attacksFrom = (steps: Step[], uid: number) => steps.flatMap(({ ev }) => (ev.t === "attack" && ev.from === uid ? [ev.to] : []));
 
 describe("enemy HP", () => {
+  it("Imps hit for 1 on island 1 and 2 from island 2; island 3 bosses get double HP", () => {
+    expect(islandFight(1, "imp").enemies[0].attack).toBe(1);
+    expect(islandFight(2, "imp").enemies[0].attack).toBe(2);
+    expect(islandFight(3, "imp").enemies[0].attack).toBe(2);
+    const hp = (island: number, id: string) => islandFight(island, id).enemies[0].maxHp;
+    expect(hp(3, "insomnia")).toBe(Math.round(enemyDef("insomnia").hp * TUNING.islandHp[2] * TUNING.enemyHp * 2));
+    expect(hp(3, "brute")).toBe(Math.round(enemyDef("brute").hp * TUNING.islandHp[2] * TUNING.enemyHp));
+    expect(hp(2, "fusewick")).toBe(Math.round(enemyDef("fusewick").hp * TUNING.islandHp[1] * TUNING.enemyHp));
+  });
+
   it("every enemy but the goblin gets TUNING.enemyHp times its HP", () => {
     const s = fight([
       { round: 1, enemyId: "brute" },
@@ -84,6 +100,14 @@ describe("island 1 bosses", () => {
     expect(attacksFrom(r.steps, bat)).toEqual([s.heroes[1].uid]);
   });
 
+  it("Mischief's headbutt charges the hero and sends it tumbling", () => {
+    const s = heroes(fight("mischief"), 50, "squire", "priest");
+    const front = s.heroes[0].uid;
+    const r = turn(s);
+    expect(r.steps.some(({ ev }) => ev.t === "move" && ev.uid === front && ev.tumble)).toBe(true);
+    expect(r.s.heroes.at(-1)!.uid).toBe(front);
+  });
+
   it("Mischief headbutts the leftmost hero to the right end after the enemy phase", () => {
     const s = heroes(fight("mischief"), 50, "squire", "priest");
     expect(turn(s).s.heroes.map((h) => h.id)).toEqual(["priest", "squire"]);
@@ -103,13 +127,6 @@ describe("island 1 bosses", () => {
     expect(count(s, "hesitation")).toBe(before + 2);
   });
 
-  it("The Night Mare gallops to the right end at cleanup", () => {
-    const s = fight([
-      { round: 1, enemyId: "nightMare" },
-      { round: 1, enemyId: "shell" },
-    ]);
-    expect(ids(turn(s).s)).toEqual(["shell", "nightMare"]);
-  });
 
   it("The Pilferer sends a Pickpocket ahead and summons more; each steals a card, and killing it gives them back", () => {
     let s = fight([
@@ -141,16 +158,21 @@ describe("island 1 bosses", () => {
     expect(s.enemies[0].hp).toBe(33);
   });
 
-  it("The Dozing Giant sleeps until its third round, or until it's been hit 3 times", () => {
+  it("The Dozing Giant sleeps until its fourth round, or until it's been hit 5 times, then grows each round", () => {
     let s = fight("dozingGiant");
     const hp = s.playerHp;
-    s = turn(turn(s).s).s;
+    expect(countdown(s.enemies[0])).toEqual({ n: 3, what: "Wakes" });
+    s = turn(turn(turn(s).s).s).s;
     expect(s.playerHp).toBe(hp);
     expect(s.enemies[0].bs?.asleep).toBe(false);
-    expect(turn(s).s.playerHp).toBe(hp - 10);
+    s = turn(s).s;
+    expect(s.playerHp).toBe(hp - 5);
+    expect(s.enemies[0].attack).toBe(5 + TUNING.bosses.giantGrowth);
 
     let t = fight("dozingGiant");
-    for (let i = 0; i < 3; i++) t = hit(t, "spark");
+    for (let i = 0; i < 4; i++) t = hit(t, "spark");
+    expect(t.enemies[0].bs?.asleep).toBe(true);
+    t = hit(t, "spark");
     expect(t.enemies[0].bs?.asleep).toBe(false);
   });
 
@@ -184,6 +206,7 @@ describe("island 2 bosses", () => {
     s = turn(s).s;
     expect(s.playerHp).toBe(hp - 16);
     expect(s.enemies[0].bs?.count).toBe(3);
+    expect(countdown(s.enemies[0])).toEqual({ n: 3, what: "Toll" });
   });
 
   it("The Wallow shuffles in 2 Lethargy at the start and after each enemy phase", () => {
@@ -193,18 +216,37 @@ describe("island 2 bosses", () => {
     expect(count(s, "lethargy")).toBe(4);
   });
 
-  it("The Black Tortoise arrives with Ward 2 and gains Ward equal to its rounds at each Dawn", () => {
+  it("The Black Tortoise gains Ward equal to its rounds at each Dawn, and every 3 rounds turns it all into attack", () => {
     let s = fight("blackTortoise");
     expect(s.enemies[0].ward).toBe(3);
+    expect(countdown(s.enemies[0])?.n).toBe(2);
     s = turn(s).s;
     expect(s.enemies[0].ward).toBe(5);
+    s = turn(s).s;
+    expect(s.enemies[0]).toMatchObject({ ward: 0, attack: 4 + 8 });
+    expect(countdown(s.enemies[0])?.n).toBe(3);
   });
 
-  it("The Thunder Drums arrive with two Drummers, and while they live the enemies attack first", () => {
+  it("The Thunder Drums arrive behind two Drummers, which give Haste and +1 attack each round", () => {
     const s = heroes(fight("thunderDrums"), 50, "squire");
-    expect(ids(s)).toEqual(["thunderDrums", "drummer", "drummer"]);
-    const phases = turn(s).steps.flatMap(({ ev }) => (ev.t === "phase" ? [ev.phase] : []));
+    expect(ids(s)).toEqual(["drummer", "drummer", "thunderDrums"]);
+    const r = turn(s);
+    const phases = r.steps.flatMap(({ ev }) => (ev.t === "phase" ? [ev.phase] : []));
     expect(phases.indexOf("enemy")).toBeLessThan(phases.indexOf("hero"));
+    expect(r.s.enemies.find((e) => e.id === "thunderDrums")!.attack).toBe(4 + 2);
+  });
+
+  it("The Night Mare summons a 5/5 Night Foal to its left every 3 cards you play", () => {
+    let s = fight([
+      { round: 1, enemyId: "shell" },
+      { round: 1, enemyId: "nightMare" },
+    ]);
+    s = hit(hit(s, "spark"), "spark");
+    expect(ids(s)).toEqual(["shell", "nightMare"]);
+    expect(countdown(s.enemies[1])).toEqual({ n: 1, what: "Stride", cards: true });
+    s = hit(s, "spark");
+    expect(ids(s)).toEqual(["shell", "nightFoal", "nightMare"]);
+    expect(s.enemies[1]).toMatchObject({ attack: 5, hp: 5 });
   });
 
   it("The False Dawn stops Dawn at the start of the turn and crows at Dusk for +1 attack", () => {
@@ -232,11 +274,11 @@ describe("island 2 bosses", () => {
     expect(s.enemies[1]).toMatchObject({ chill: 0, poison: 0 });
   });
 
-  it("The Millstone takes at most 6 from a hit and gains +1 attack each round", () => {
+  it("The Millstone takes at most 5 from a hit and gains +1 attack each round", () => {
     let s = hit(fight("millstone"), "spear");
-    expect(s.enemies[0].hp).toBe(s.enemies[0].maxHp - 6);
+    expect(s.enemies[0].hp).toBe(s.enemies[0].maxHp - 5);
     s = turn(s).s;
-    expect(s.enemies[0].attack).toBe(4);
+    expect(s.enemies[0].attack).toBe(3);
   });
 
   it("The Fickle Sky shows a weather each round; Rain doubles Chill", () => {
@@ -271,20 +313,26 @@ describe("island 2 bosses", () => {
 });
 
 describe("island 3 bosses", () => {
-  it("The Hungry Ghost feeds on the strongest hero every 3 rounds", () => {
-    let s = heroes(fight("hungryGhost"), 200, "squire");
+  it("The Hungry Ghost drains a tenth of the strongest hero's attack and HP each round", () => {
+    const s = heroes(fight("hungryGhost"), 200, "squire");
     s.heroes[0].attack = 8;
-    s = turn(turn(s).s).s;
-    expect(s.heroes[0].attack).toBe(8);
-    s = turn(s).s;
-    expect(s.heroes[0].attack).toBe(6);
-    expect(s.enemies[0].attack).toBe(7);
+    const r = turn(s);
+    expect(r.steps.some(({ ev }) => ev.t === "drain" && ev.from === s.heroes[0].uid && ev.to === s.enemies[0].uid)).toBe(true);
+    expect(r.s.heroes[0].attack).toBe(7);
+    expect(r.s.enemies[0].attack).toBe(6 + 1);
+    // It took 6 from the ghost's attack first, then lost a tenth of the 194 left (rounded up).
+    expect(r.s.heroes[0].hp).toBe(194 - 20);
   });
 
-  it("The Thousand Needles pricks a random hero for each card played", () => {
+  it("The Thousand Needles pricks a random hero for each card played, harder each round", () => {
     let s = heroes(fight("thousandNeedles"), 50, "squire");
     s = hit(s, "spark");
     expect(s.heroes[0].hp).toBe(49);
+    s = turn(s).s;
+    s.heroes[0].shield = 0;
+    const hp = s.heroes[0].hp;
+    s = hit(s, "spark");
+    expect(s.heroes[0].hp).toBe(hp - 2);
   });
 
   it("The Bronze Mirror reflects 30% of card damage onto you", () => {
@@ -314,7 +362,16 @@ describe("island 3 bosses", () => {
     const s = fight("insomnia");
     expect(count(s, "hesitation")).toBe(2);
     s.hand = [card("hesitation"), card("hesitation"), card("javelin")];
-    expect(turn(s).s.enemies[0].attack).toBe(8);
+    expect(turn(s).s.enemies[0].attack).toBe(6 + 2 * 3);
+  });
+
+  it("The Calamity attacks once on arrival and once more each round", () => {
+    let s = fight("calamity");
+    expect(s.enemies[0].attacks).toBe(1);
+    s = turn(s).s;
+    expect(s.enemies[0].attacks).toBe(2);
+    s = turn(s).s;
+    expect(s.enemies[0].attacks).toBe(3);
   });
 
   it("The Parted Lovers bring each other back unless both die in the same round", () => {

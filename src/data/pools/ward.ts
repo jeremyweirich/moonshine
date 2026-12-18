@@ -8,7 +8,7 @@ const ward = (n = 1) => ({ k: "ward", n }) as const;
 
 export const WARD_POOL: CardDef[] = [
   // Heroes
-  hero("brassSentry", "Brass Sentry", "common", 1, "low/med", [[ability("enter", "self", ward(1))], [ability("enter", "self", ward(2))]]),
+  hero("brassSentry", "Brass Sentry", "common", 1, "low/med", [[ability("onAttack", "self", ward(1))], [ability("onAttack", "self", ward(2))]]),
   hero("gongKeeper", "Gong Keeper", "uncommon", 1, "low/med", [
     [ability("allyWardBreak", "it", { k: "shield", n: 4 })],
     [ability("allyWardBreak", "it", { k: "shield", n: 6 })],

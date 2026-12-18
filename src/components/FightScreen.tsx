@@ -47,6 +47,8 @@ interface Float {
   y: number;
   text: string;
   kind: string;
+  /** Drifts this far before it fades (the Hungry Ghost's drain). */
+  to?: { dx: number; dy: number };
 }
 
 const HOLD_MS = 280;
@@ -68,7 +70,9 @@ function fxFor(step: Step | null): Map<number, UnitFx> {
   if (ev.t === "gain") add(ev.uid, { buff: true });
   if (ev.t === "heal") add(ev.uid, { buff: true });
   if (ev.t === "status") add(ev.uid, ev.kind === "ward" ? { shield: true } : { hit: true });
-  if (ev.t === "move") add(ev.uid, { buff: true });
+  if (ev.t === "move" && !ev.tumble) add(ev.uid, { buff: true });
+  if (ev.t === "move" && ev.tumble) add(ev.uid, { hit: true });
+  if (ev.t === "drain") add(ev.from, { hit: true });
   if (ev.t === "death") add(ev.uid, { dying: true });
   if (ev.t === "leave") ev.uids.forEach((u) => add(u, { leaving: true }));
   return fx;
@@ -88,6 +92,41 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   dragRef.current = drag;
+  // Where each unit was on the last render, so a unit that changes places slides (or tumbles) there.
+  const rects = useRef(new Map<number, DOMRect>());
+  const lastStep = useRef<Step | null>(null);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const ev = step && step !== lastStep.current ? step.ev : null;
+    lastStep.current = step;
+    const next = new Map<number, DOMRect>();
+    root.querySelectorAll<HTMLElement>(".row [data-uid]").forEach((el) => {
+      const uid = Number(el.dataset.uid);
+      const r = el.getBoundingClientRect();
+      next.set(uid, r);
+      const old = rects.current.get(uid);
+      if (!ev || !old || !speed || !el.animate) return;
+      const dx = old.left - r.left;
+      const dy = old.top - r.top;
+      if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+      const ms = TUNING.anim.move / speed;
+      if (ev.t === "move" && ev.tumble && ev.uid === uid) {
+        // Knocked to the back of the row: a cartwheel along the way.
+        const turn = dx < 0 ? 360 : -360;
+        el.animate(
+          [
+            { transform: `translate(${dx}px, ${dy}px) rotate(0deg)` },
+            { transform: `translate(${dx / 2}px, ${dy - 46}px) rotate(${turn / 2}deg)`, offset: 0.5 },
+            { transform: `translate(0, 0) rotate(${turn}deg)` },
+          ],
+          { duration: ms * 1.6, easing: "ease-in-out" },
+        );
+      } else el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }], { duration: ms, easing: "ease-out" });
+    });
+    rects.current = next;
+  });
 
   // The heroes stand on the island: its ground line follows the hero row wherever the layout puts it.
   useLayoutEffect(() => {
@@ -150,6 +189,12 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
       );
     } else if (ev.t === "playerHit") {
       push(at(hpRef.current, -10), `−${ev.amount}`, "dmg player");
+    } else if (ev.t === "playerHeal") {
+      if (ev.amount > 0) push(at(hpRef.current, -10), `+${ev.amount} ✦`, "buff player");
+    } else if (ev.t === "drain") {
+      const from = unitAt(ev.from);
+      const to = unitAt(ev.to);
+      if (from && to) out.push({ id: floatId++, ...from, text: `−${ev.text}`, kind: "drain", to: { dx: to.x - from.x, dy: to.y - from.y } });
     } else if (ev.t === "phase") {
       const text =
         ev.phase === "start"
@@ -384,7 +429,11 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
 
       <div className="floats">
         {floats.map((f) => (
-          <div key={f.id} className={`float ${f.kind}`} style={{ left: f.x, top: f.y }}>
+          <div
+            key={f.id}
+            className={`float ${f.kind}`}
+            style={{ left: f.x, top: f.y, ...(f.to ? ({ "--dx": `${f.to.dx}px`, "--dy": `${f.to.dy}px` } as CSSProperties) : {}) }}
+          >
             {f.text}
           </div>
         ))}

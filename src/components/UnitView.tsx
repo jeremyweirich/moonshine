@@ -1,4 +1,4 @@
-import { unitTag } from "../game/bosses";
+import { countdown, countdownText, unitTag } from "../game/bosses";
 import type { Unit } from "../game/types";
 import { StatIcon } from "./art/Icons";
 import { EnemySprite, HeroPortrait } from "./art/Portraits";
@@ -30,6 +30,7 @@ interface Props {
 // Heroes stand in a parchment frame with their portrait and name; enemies are free sprites floating in the sky.
 export function UnitView({ unit, fx = {}, order, incoming, dies, glow, hover, dropKey, onTap }: Props) {
   const kind = unit.boss ? "boss" : unit.goblin ? "goblin" : unit.side;
+  const clock = unit.side === "enemy" ? countdown(unit) : undefined;
   const hero = unit.side === "hero";
   const fxClass = ["hit", "buff", "shield", "dawn"].filter((k) => fx[k as keyof UnitFx]).map((k) => `fx-${k}`);
   return (
@@ -45,6 +46,12 @@ export function UnitView({ unit, fx = {}, order, incoming, dies, glow, hover, dr
           {hero && <span className="unit-name">{unit.name}</span>}
           {unit.boss && <span className="unit-crown" aria-hidden="true" />}
           {unitTag(unit) && <span className="unit-tag">{unitTag(unit)}</span>}
+          {clock && (
+            <span className={`countdown ${clock.n <= 1 ? "soon" : ""}`} title={countdownText(clock)}>
+              <StatIcon kind={clock.cards ? "cards" : "hourglass"} />
+              <b>{clock.n}</b>
+            </span>
+          )}
           {unit.shield > 0 && (
             <span className="badge shield">
               <StatIcon kind="shield" />

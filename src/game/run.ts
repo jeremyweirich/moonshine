@@ -176,6 +176,11 @@ export function collectWin(prev: RunState): RunState {
     run.bonusDraw += reward.draw;
   }
   run.rng = f.rng;
+  // Permanent gains (Sprouting Calf) stay with the hero card for the rest of the run.
+  for (const [uid, hp] of Object.entries(f.permanent)) {
+    const card = run.deck.find((c) => c.uid === Number(uid));
+    if (card) card.bonusHp = (card.bonusHp ?? 0) + hp;
+  }
   run.nodes[run.fightNode!].done = true;
   run.fight = undefined;
   run.snapshot = undefined;

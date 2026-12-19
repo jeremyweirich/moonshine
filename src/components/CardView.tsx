@@ -74,11 +74,11 @@ export function CardView({ card, lv, upgraded, dim, className = "", style, onCli
           </div>
           <span className="stat hp">
             <StatIcon kind="heart" />
-            {hero.hp}
+            {hero.hp + (card.bonusHp ?? 0)}
           </span>
         </div>
       )}
-      <div className={`card-text ${text.length > (hero ? 44 : 78) ? "text-long" : ""}`}>{withNumbers(text)}</div>
+      <div className={`card-text ${text.length > (hero ? 44 : 72) ? "text-long" : ""}`}>{withNumbers(text)}</div>
       <div className="card-foot">
         <CategoryIcon category={def.category} />
         <span className="card-cat">{CATEGORY_LABEL[def.category]}</span>

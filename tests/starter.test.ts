@@ -50,12 +50,12 @@ describe("starter deck cards", () => {
   });
 
   it("Ox: Dawn +1/+2 to itself, and a Yoke that names the ally to its left", () => {
-    expect(cardText({ uid: 1, id: "ox", up: true })).toBe("Yoke: takes half of the left ally's damage. Dawn: it gets +1/+2.");
+    expect(cardText({ uid: 1, id: "ox", up: true })).toBe("Shares damage with Left Ally.\nDawn: gain +1/+2");
   });
 });
 
 describe("Ward", () => {
-  it("negates a whole hit per stack, before Shield, and lasts until it breaks", () => {
+  it("applies after Shield: it negates whatever gets past Shield, one stack per hit, and lasts until it breaks", () => {
     let s = placeHeroes(versus("brute"), card("squire"));
     s = { ...s, enemies: [{ ...s.enemies[0], hp: 100 }] };
     s = cast(s, card("rake"), on(s.enemies[0]));
@@ -64,13 +64,15 @@ describe("Ward", () => {
     s = cast(s, card("snort"), on(s.heroes[0]));
     expect(s.heroes[0].ward).toBe(2);
     const hp = s.heroes[0].hp;
-    // Round 1: the brute's hit is warded; the shield is untouched and expires at cleanup. Ward stays.
-    const { state, steps } = endTurn(s);
-    expect(steps.some(({ ev }) => ev.t === "hit" && ev.warded)).toBe(true);
-    expect(state.heroes[0].hp).toBe(hp);
-    expect(state.heroes[0].ward).toBe(1);
-    // Snort's 5 Shield expired at cleanup; the 3 is the squire's Dawn on the next turn.
+    // Round 1: Snort's 5 Shield takes the brute's whole hit of 5, so the Ward never comes into it.
+    let { state, steps } = endTurn(s);
+    expect(steps.some(({ ev }) => ev.t === "hit" && ev.warded)).toBe(false);
+    expect([state.heroes[0].hp, state.heroes[0].ward]).toEqual([hp, 2]);
+    // Round 2: the squire's Dawn gives 3 Shield; the 2 that get past it break one Ward.
     expect(state.heroes[0].shield).toBe(3);
+    ({ state, steps } = endTurn(state));
+    expect(steps.some(({ ev }) => ev.t === "hit" && ev.warded && ev.blocked === 3)).toBe(true);
+    expect([state.heroes[0].hp, state.heroes[0].ward]).toEqual([hp, 1]);
   });
 
   it("Rake gives Ward to the leftmost hero, whatever the target", () => {
@@ -183,7 +185,7 @@ describe("other starter effects", () => {
     expect(s.playerHp).toBe(15);
     s.playerHp = s.maxHp - 2;
     expect(cast(s, card("guard", true), on(s.heroes[0])).playerHp).toBe(s.maxHp);
-    expect(cardText(card("guard"))).toBe("A hero gets 8 shield. Starlight 5.");
+    expect(cardText(card("guard"))).toBe("Target Ally gains 8 Shield. Starlight 5.");
   });
 
   it("Scurry: the drawn card costs 2 less until played", () => {

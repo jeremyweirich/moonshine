@@ -82,14 +82,14 @@ Played mostly on a phone: portrait, about 390×844, touch only. On desktop the s
 1. **Arrivals**: this round's scripted enemies join the right end of the enemy row.
 2. **Dawn** (start of turn): Dawn effects trigger, heroes left to right (§5).
 3. **Player turn**: draw, get actions, play cards, then tap End Turn.
-4. **Dusk**: nothing happens here unless something says so (e.g. Second Sunrise makes Dawn effects trigger again, heroes left to right). Dusk comes after End Turn and before the hero phase, so Dusk buffs count for this round's attacks.
-5. **Hero phase**: heroes attack one at a time, left to right, each at the leftmost enemy. A hero with N attacks attacks N times in a row.
+4. **Dusk** (end of round): nothing happens here unless something says so. Second Sunrise makes Dawn effects trigger again, heroes left to right; then heroes' own Dusk abilities resolve, left to right (Ploughmate, Double Harness). Dusk comes after End Turn and before the hero phase, so Dusk buffs count for this round's attacks.
+5. **Hero phase**: heroes attack one at a time, left to right, each at the leftmost enemy. A hero with Flurry X attacks X more times right after its normal attack.
 6. **Enemy phase**: enemies attack left to right, each at the leftmost hero. With no heroes on the board, they hit the player instead.
 7. **Cleanup**: dead units are removed and the rows close up to the left. A treasure goblin that's still alive leaves. Shield expires (it lasts until the end of the enemy phase). Ward doesn't expire.
 
 ### 4.4 Damage order
 
-A hit on a hero (or an enemy) is checked against, in order: **Ward** (negates the whole hit and loses one stack), then **Shield** (absorbs damage point for point), then HP. A hit fully negated by Ward never reaches Shield.
+A hit on a hero (or an enemy) is checked against, in order: **Shield** (absorbs damage point for point), then **Ward** (negates whatever got past Shield, whatever its size, and loses one stack), then HP. A hit Shield absorbs completely never reaches Ward. "Takes damage" means what got past Shield.
 
 ### 4.5 Fight script
 
@@ -131,10 +131,18 @@ Stats: cost, attack, HP, number of attacks (usually 1), equipment slots, rarity,
   - "Dawn effects this turn" are counted from the start of the round, so they include the start-of-turn ones.
   - Loop guard: while a hero's Dawn effects are resolving, they can't be triggered again. Two promoted Crow Conductors side by side trigger each other once, not forever.
 - **After each Dawn effect** (written "Dawn effect:" or "Each Dawn trigger:" in the sheet): triggers after any of your Dawn effects resolves.
-- **Flurry**: attacks twice each hero phase.
+- **Flurry X**: the hero attacks X more times right after its normal combat attack. It doesn't affect Rally attacks.
+- **Rally**: an attack a card causes, outside the normal battle attack ("attacks now", Lead Ox, Blade Dancer). A Rally attack hits once.
 - **When attacking**: triggers each time the hero attacks, before the damage lands, so a bonus counts toward that hit.
+- **Dusk**: triggers at Dusk (§4.3 step 4).
+- **Recover**: triggers when a heal restores at least 1 HP to this hero; the amount is the HP restored, never the overheal. "When healed" triggers on any heal, even at full HP.
+- **Permanent**: the effect lasts for the rest of the run (Sprouting Calf's max HP stays with its card after a won fight).
 - **Every N cards played** (written "Cards X" in the sheet): counts every card the player plays while this hero (or this equipment's wearer) is on the board. The count carries over between turns and starts at 0 when the hero enters or the equipment is attached.
-- **Yoke**: an ability that names a neighbor ("the ally to the left / right"). Left and right are relative to the hero that has the ability. Yoke equipment gives its wearer a Yoke ability. See [MECHANICS.md](MECHANICS.md).
+- **Left Ally / Right Ally**: the nearest living ally on that side, from the player's view. On a hero or its equipment, relative to that hero; on an action, relative to Target Ally. If there is none, the effect does nothing. **Adjacent Allies** are Left and Right Ally together. **Left Enemy / Right Enemy / Adjacent Enemies** work the same on the enemy row.
+- **Target Ally / Target Enemy**: the unit the card is played on. A card never targets more than one thing; "when an ally…" and auto-picked units ("the leftmost enemy") aren't targets.
+- **Leaves**: a hero Leaves when it dies, is replaced, or is Merged away. The end of a fight isn't Leaving.
+- **Merge**: "A Merges with B": A survives. A adds B's current attack, HP and max HP, and takes B's abilities and equipment (ignoring the equipment slot limit). B Leaves.
+- **Has / gains**: "has" is an ongoing bonus that lasts while its source does (Oxbow's "Left Ally has +10 max HP" goes when the wearer dies); "gains" is a one-time buff.
 
 ## 6. Enemies
 
@@ -198,10 +206,12 @@ Card types: **Hero**, **Equipment**, **Action** and **Nightmare**.
 - **Temporary**: exhausted instead of discarded at the end of the turn.
 - **Unplayable**: can't be played.
 - **Keep**: stays in hand at the end of the turn.
-- **Unique**: you can own only one copy, and it takes effect only once per fight. Events don't offer a unique card you already own, and a second copy can't be taken. If you somehow end up with two, the second one played costs its actions and does nothing.
+- **Unique**: an upgraded Exhaust (a card never says both). It exhausts when played, and only the first copy played in a fight takes effect: duplicate casts (a second copy, Monkey See, Monkey Do) do nothing. You can own only one copy: events don't offer a unique card you already own, and a second copy can't be taken.
 - **X cost**: spends all your remaining actions; X is how many. Playable with 0 actions.
 - **Starlight X**: you (the spirit) recover X HP, up to your max HP. It's how a card heals the player, and it never heals a hero. Guard (Dog's starter card) has Starlight 5.
-- Tapping a card shows a one-line reminder for each keyword in its text.
+- Tapping a card shows a one-line reminder for each keyword in its text, in the words of the sheet's Keywords tab.
+
+**Card text** is the sheet's Ability column word for word, with each (base | up) pair resolved to the level shown. Rules text isn't reworded in the game.
 
 Package keywords (Shield, Ward, Heal, Regrow, Overgrowth, Heft, Poison, Chill and the rest) are defined in [MECHANICS.md](MECHANICS.md).
 
@@ -209,7 +219,7 @@ Package keywords (Shield, Ward, Heal, Regrow, Overgrowth, Heft, Poison, Chill an
 
 **Pools:** each spirit sees 100 cards: its own 20 (signature) and its 4 packages of 20, each package shared with one other spirit. Recruit, shops and chests offer cards from the spirit's built packages and signature. The old placeholder pool (Knight, Squire, Priest, Sword, Shield and the plain filler actions) is gone.
 
-**Elements:** every card has one of the five Wu Xing elements, Astral (Dragon only), or none (colorless). Elemental packages fix the element of every card in them; other cards pick one by flavor, so all five stay in play for Astral to count.
+**Elements:** every card has one of the five Wu Xing elements, Astral (Dragon's, outside the cycle; Astral Blessing is one too), or none (colorless). Elemental packages fix the element of every card in them; other cards pick one by flavor, so all five stay in play for Astral to count.
 
 ### 7.1 Starter deck
 

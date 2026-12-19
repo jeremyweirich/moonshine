@@ -86,7 +86,7 @@ function effectText(e: Effect, target: string): string {
     case "grant":
       return `It gains “${abilityText(e.ability)}”`;
     case "flurry":
-      return `${cap(target)} gets Flurry (attacks twice).`;
+      return `${cap(target)} gains Flurry${e.n === 1 ? "" : ` ${e.n}`}.`;
     case "triggerDawn":
       return `Trigger ${e.all ? "every hero's" : `${target}'s`} Dawn effects${times(e.times, e.x)}.`;
     case "afterDawn":
@@ -129,71 +129,77 @@ function effectText(e: Effect, target: string): string {
       return `For the rest of the fight, the first time each round an ally's Ward breaks, draw a card next turn${e.shield ? ` and that ally gets ${e.shield} shield` : ""}.`;
     case "unyielding":
       return `This round ${target}'s Ward negates every hit without breaking.`;
-    case "swapLeft":
-      return "It swaps places with the ally to its left.";
     case "perNeighbor":
       return `It gets ${sign(e.atk)}/${sign(e.hp)} for each ally next to it.`;
     case "shareLoad":
       return `Spread ${target}'s missing HP evenly over it and the allies next to it.${e.heal ? ` Then heal each of them for ${e.heal}.` : ""}`;
     case "borrowAttack":
       return `It gains ${share(e.pct)} of the attack of the ally to its left.`;
-    case "harness":
-      return "For the rest of the fight, buffs a hero gets from cards also go to the allies next to it.";
-    case "perYoke":
-      return `All allies get ${sign(e.atk)}/${sign(e.hp)} for each Yoke ability on your heroes and their equipment.`;
-    case "absorbRight":
-      return "It absorbs the ally to its right: its attack, max HP and equipment. That hero goes to exhaust.";
+    case "mergeLeft":
+      return `${cap(target)} Merges with Left Ally.`;
+    case "sharedFate":
+      return `This turn, when ${target} takes damage, Adjacent Enemies take ${e.pct}% as much.`;
+    case "stampede":
+      return `For the rest of the fight, when an enemy takes damage, its Right Enemy takes ${e.pct}% as much.`;
   }
 }
 
-/** The words before an ability's colon. `its` is the holder's possessive ("its", "the wearer's"). */
-function triggerWords(t: Trigger, subject: string, its: string): string {
+/** The words before an ability's colon, in the card sheet's wording. */
+function triggerWords(t: Trigger): string {
   switch (t.k) {
     case "dawn":
       return "Dawn";
+    case "dusk":
+      return "Dusk";
     case "dawnEffect":
-      return "After each Dawn effect";
+      return "Each Dawn trigger";
     case "onAttack":
-      return "When attacking";
+      return "When this hero attacks";
     case "everyNCards":
-      return `Every ${t.n === 1 ? "card" : `${t.n} cards`} played`;
+      return `Cards ${t.n}`;
     case "passive":
       return "";
     case "healed":
-      return t.hurt ? `When ${subject} is healed while hurt` : `When ${subject} is healed`;
+      return "When healed";
+    case "recover":
+      return "Recover";
     case "allyHealed":
       return "When an ally is healed";
     case "enter":
       return "When played";
     case "wardBreak":
-      return `When ${its} Ward breaks`;
+      return "When this hero's Ward breaks";
     case "allyWardBreak":
       return "When an ally's Ward breaks";
     case "gainMaxHp":
-      return `Whenever ${subject} gains max HP`;
+      return "Whenever this gains max HP";
     case "gainShield":
-      return `When ${subject} gains shield`;
+      return "When this hero gains Shield";
     case "afterAttack":
-      return "After attacking";
+      return "After this hero attacks";
     case "leftAttacks":
-      return `When the ally to ${its} left attacks`;
+      return "When Left Ally attacks";
     case "leftLeaves":
-      return `When the ally to ${its} left dies or is replaced`;
+      return "When Left Ally Leaves";
     case "cleanup":
-      return "At the end of the round";
+      return "At cleanup";
   }
 }
 
-/** An ability's rules text. `subject` is the unit that has it: "it" on a hero, "the wearer" on equipment. */
-export function abilityText(a: Ability, subject = "it"): string {
-  const its = subject === "it" ? "its" : `${subject}'s`;
+/**
+ * An ability's rules text, for abilities shown on their own (a hero's details, gained abilities). Cards show the sheet's
+ * text instead; an ability given by a card that quotes it (Hitch Up, Herd Instinct) carries that quote as `text`.
+ */
+export function abilityText(a: Ability): string {
+  if (a.text) return a.text;
   const who = {
-    self: subject,
-    selfAndAdjacent: `${subject} and adjacent allies`,
+    self: "this hero",
+    selfAndLeft: "this hero and Left Ally",
+    selfAndAdjacent: "this hero and Adjacent Allies",
     allAllies: "all allies",
-    left: `the ally to ${its} left`,
-    right: `the ally to ${its} right`,
-    adjacent: "adjacent allies",
+    left: "Left Ally",
+    right: "Right Ally",
+    adjacent: "Adjacent Allies",
     it: "that ally",
     weakestEnemy: "the weakest enemy",
     allEnemies: "all enemies",
@@ -201,107 +207,106 @@ export function abilityText(a: Ability, subject = "it"): string {
     secondEnemy: "the second enemy",
     attacker: "the attacker",
   }[a.scope];
-  const plural = a.scope === "selfAndAdjacent" || a.scope === "allAllies" || a.scope === "adjacent" || a.scope === "allEnemies";
-  const gets = plural ? "get" : "gets";
-  const amountWord =
-    { healed: "the amount healed", wardBreak: "the damage it negated", allyWardBreak: "the damage it negated" }[a.trigger.k as string] ?? "that";
+  const plural = ["selfAndLeft", "selfAndAdjacent", "allAllies", "adjacent", "allEnemies"].includes(a.scope);
+  const gains = a.scope === "self" ? "gain" : plural ? `${who} gain` : `${who} gains`;
+  const amountWord = { healed: "the amount healed", recover: "the HP recovered", wardBreak: "the negated damage", allyWardBreak: "the negated damage" }[a.trigger.k as string] ?? "that";
   const e = a.effect;
-  // Regrow and Brass Sentry's Ward read as keywords.
   if (e.k === "heal" && e.regrow) return `Regrow ${e.n}.`;
-  if (a.trigger.k === "enter" && e.k === "ward" && a.scope === "self") return `Enters with Ward ${e.n}.`;
   let what: string;
   switch (e.k) {
     case "buff":
-      what = `${who} ${gets} ${sign(e.atk)}/${sign(e.hp)}`;
+      what = e.hp ? `${gains} ${sign(e.atk)}/${sign(e.hp)}` : `${gains} ${sign(e.atk)} attack`;
       break;
     case "shield":
       what =
         e.pct !== undefined
-          ? `${who} ${gets} ${e.pct === 100 ? "as much" : e.pct === 50 ? "half as much" : `${e.pct}% as much`} shield`
-          : `${who} ${gets} ${e.n} shield`;
+          ? `${gains} ${e.pct === 100 ? "as much" : e.pct === 50 ? "half as much" : `${e.pct}% as much`} Shield`
+          : `${gains} ${e.n} Shield`;
       break;
     case "damage":
       what =
         e.pct === undefined
           ? `deal ${e.n} damage to ${who}`
-          : `deal damage to ${who} equal to ${e.pct}% of ${e.of === "attack" ? `${its} attack` : amountWord}`;
+          : `deal ${e.pct}% of ${e.of === "attack" ? "this hero's attack" : amountWord} to ${who}`;
       break;
     case "attack": {
-      const attacker = a.scope === "self" ? subject : who;
-      what = e.fresh ? `if ${attacker} hasn't attacked this turn, it attacks` : `${attacker} attacks${count(e.times ?? 1)}`;
+      const attacker = a.scope === "self" ? "it" : who;
+      what = e.fresh ? "if you have not attacked this turn, attack" : `${attacker} attacks${count(e.times ?? 1)}`;
       break;
     }
     case "triggerDawn":
-      what = a.scope === "self" ? `trigger ${its} own Dawn effects` : `trigger the Dawn effects of ${who}`;
+      what = a.scope === "self" ? "trigger your own Dawn effects" : `trigger ${who}'s Dawn effects`;
       break;
     case "heal":
-      what = `heal ${who} for ${e.n}`;
+      what = a.scope === "self" ? `heal ${e.n}` : `heal ${who} for ${e.n}`;
       break;
     case "ward":
-      what = `${e.everyOther ? "every other round, " : ""}${who} ${gets} Ward ${e.n}${e.ifNone ? (plural ? " if they have none" : " if it has none") : ""}`;
+      what = `${e.everyOther ? "every other turn, " : ""}${a.scope === "self" ? "gain" : `give ${who}`} Ward${e.n > 1 ? ` ${e.n}` : ""}${e.ifNone ? (plural ? " if they have none" : " if it has none") : ""}`;
       break;
     case "attackFromAmount":
-      what = `${subject} also gains ${e.pct === 100 ? "that much" : `${share(e.pct)} that much`} attack`;
+      what = `it also gains ${share(e.pct)} that much attack`;
       break;
     case "growAndHurt":
-      what = `${subject} gains ${e.hp} max HP and takes ${e.dmg} damage`;
+      what = `gain ${e.hp} max HP and take ${e.dmg} damage`;
       break;
     case "inherit":
-      what = `${subject} gains ${share(e.pct)} of its attack and max HP`;
+      what = `gain ${share(e.pct)} its attack and max HP`;
       break;
     case "shieldToMaxHp":
-      what = `${subject} gains max HP equal to ${e.pct}% of its unspent shield`;
+      what = `this hero gains max HP equal to ${e.pct}% of its unspent Shield`;
+      break;
+    case "splitHp":
+      what = `split HP evenly with ${who}`;
+      break;
+    case "merge":
+      what = `Merge with ${who}`;
+      break;
+    case "permanentHp":
+      what = `permanently gain ${e.n} max HP`;
       break;
     case "dawnEcho":
       what = "your Dawn effects trigger an additional time";
       break;
     case "shareDamage":
-      what = a.scope === "left" ? "takes half of the left ally's damage" : `takes half the damage dealt to ${who}`;
-      break;
-    case "shareHealing":
-      what = `when ${subject} is healed, ${who} is healed as much`;
+      what = `shares damage with ${who}`;
       break;
     case "twin":
-      what = `action cards played on ${subject} are copied on ${who}`;
+      what = `Actions that target this hero are copied to ${who}`;
       break;
     case "heft":
-      what = `${subject === "it" ? "Heft" : `${subject} has Heft`}: its attacks deal its max HP instead of its attack`;
+      what = "this hero has Heft";
+      break;
+    case "maxHpStrike":
+      what = "deals damage equal to max HP when attacking";
       break;
     case "shieldStrike":
-      what = `${its} attacks deal its shield instead of its attack`;
+      what = "when attacking: deal damage equal to this hero's Shield instead of its attack";
       break;
     case "maxHpBonus":
-      what = `${its} attacks deal ${e.pct}% of its max HP more`;
+      what = `when attacking: deal bonus damage equal to ${e.pct}% of this hero's max HP`;
       break;
     case "wardPower":
-      what = `while ${subject} has Ward, its attacks deal +${e.pct}% damage`;
+      what = `while this hero has Ward, its attacks deal +${e.pct}% damage`;
       break;
     case "wardMin":
-      what = `${its} Ward ignores hits under ${e.n} damage`;
+      what = `this hero's Ward ignores hits under ${e.n} damage`;
       break;
     case "overgrowAll":
-      what = `all healing ${subject} receives has Overgrowth`;
+      what = "all healing received has Overgrowth";
       break;
     case "aura":
-      what = `${who} has +${e.n} attack${e.whileLeft ? ` while the ally to ${its} left is alive` : ""}`;
+      what = [e.atk ? `${who} has ${sign(e.atk)} attack` : "", e.hp ? `${who} has ${sign(e.hp)} max HP` : ""].filter(Boolean).join(". ");
       break;
     case "maxHpMult":
       what = `whenever an ally gains max HP, it gains ${e.pct}% more`;
       break;
     case "cardMaxHp":
-      what = `whenever ${subject} gains max HP from a card, it gains ${e.n} more`;
-      break;
-    case "starbound":
-      what = `${subject} has every Yoke ability of the allies next to it`;
+      what = `whenever this hero gains max HP from a card, it gains ${e.n} more`;
       break;
   }
-  const when = triggerWords(a.trigger, subject, its);
-  const text = when ? `${when}: ${what}.` : `${cap(what)}.`;
-  // "Yoke: after attacking, …" rather than two colons.
-  const lead = a.trigger.k === "dawn" ? "at Dawn" : `${when.charAt(0).toLowerCase()}${when.slice(1)}`;
-  return a.yoke ? `Yoke: ${when ? `${lead}, ${what}` : what}.` : text;
+  const when = triggerWords(a.trigger);
+  return when ? `${when}: ${what}.` : `${cap(what)}.`;
 }
-
 /** A short label for a gained ability, for the floating text. */
 export const abilityName = (a: Ability) => (a.trigger.k === "dawn" ? "Dawn" : a.trigger.k === "dawnEffect" ? "Dawn effect" : "Ability");
 
@@ -309,8 +314,24 @@ export function heroText(h: HeroStats): string {
   return (h.abilities ?? []).map((a) => abilityText(a)).join(" ");
 }
 
-/** Short rules text for a card level. */
+/**
+ * The sheet's text for one level: each "(base | up)" pair becomes one side, and a side that is "-" or empty becomes
+ * nothing. Nothing else is reworded; only the spaces a dropped side leaves behind are tidied.
+ */
+export function sheetText(text: string, up: boolean): string {
+  return text
+    .replace(/\(([^()|]*)\|([^()|]*)\)/g, (_, a: string, b: string) => {
+      const side = (up ? b : a).trim();
+      return side === "-" ? "" : side;
+    })
+    .split("\n")
+    .map((line) => line.replace(/[ \t]{2,}/g, " ").replace(/ +([.,])/g, "$1").trim())
+    .join("\n");
+}
+
+/** Rules text for a card level: the sheet's words if the card has them, else generated from the effects. */
 export function levelText(def: CardDef, lv: CardLevel): string {
+  if (def.text) return sheetText(def.text, lv === def.up && lv !== def.base);
   if (lv.hero) return heroText(lv.hero);
   const target = { none: "", enemy: "an enemy", ally: "a hero", any: "a unit" }[lv.target ?? "none"];
   const effects = lv.effects ?? [];
@@ -319,7 +340,7 @@ export function levelText(def: CardDef, lv: CardLevel): string {
     // Gear that gives its wearer an ability reads as the ability; stat gear reads "Equip: +4 attack."
     const stats = effects.filter((e) => e.k !== "grant" && e.k !== "ward").map((e) => effectText(e, target));
     const attached = effects.flatMap((e) => (e.k === "ward" ? [`When attached, the wearer gets Ward ${e.n}.`] : []));
-    const granted = effects.flatMap((e) => (e.k === "grant" ? [abilityText(e.ability, "the wearer")] : []));
+    const granted = effects.flatMap((e) => (e.k === "grant" ? [abilityText(e.ability)] : []));
     parts = [stats.length ? "Equip: " + stats.join(" ") : "", ...attached, ...granted].filter(Boolean);
   } else {
     parts = effects.map((e) => effectText(e, target));
@@ -361,24 +382,41 @@ export function sortDeck(cards: CardInst[]): CardInst[] {
   });
 }
 
-/** Reminder text for the keywords a card's text uses, shown in the card details. */
-const KEYWORDS: [string, string][] = [
-  ["Starlight", "You recover that much HP, up to your max. It heals you, never a hero."],
-  ["Ward", "Negates the next hit completely, then loses a stack. Lasts until it breaks."],
-  ["Shield", "Absorbs damage point for point. Gone at the end of the round."],
-  ["Overgrowth", "Healing past max HP raises max HP instead."],
-  ["Regrow", "Heals the hero that much at each Dawn this fight."],
-  ["Dawn", "Triggers at the start of each of your turns."],
-  ["Yoke", "An ability that names a neighbor."],
-  ["Heft", "Attacks deal its max HP instead of its attack."],
-  ["Flurry", "Attacks twice each round."],
-  ["Chill", "Attacks deal that much less. Halves at the end of the round."],
-  ["Poison", "Loses that much HP after the enemy phase, then Poison drops by 1."],
-  ["Exhaust", "Out until the end of the fight."],
-  ["Temporary", "Exhausted instead of discarded at the end of the turn."],
-  ["Unplayable", "Can't be played."],
+/**
+ * Reminder text for the keywords a card's text uses, shown in the card details. Rules come from the sheet's Keywords tab
+ * word for word; the rest (Starlight, Chill, Poison, Keep, X) from docs/. `match` overrides the plain word search.
+ */
+const KEYWORDS: { word: string; rule: string; match?: RegExp }[] = [
+  { word: "Left Ally / Right Ally", match: /\b(Left|Right) Ally\b/, rule: "The nearest living ally on that side, from the player's view. On a hero or its equipment, relative to that hero. On an action, relative to Target Ally. If there is none, the effect does nothing." },
+  { word: "Left Enemy / Right Enemy", match: /\b(Left|Right) Enemy\b/, rule: "Same rule as Left/Right Ally, on the enemy row." },
+  { word: "Adjacent Allies / Adjacent Enemies", match: /\bAdjacent (Ally|Allies|Enemy|Enemies)\b/, rule: "Left and Right Ally (or Enemy) together." },
+  { word: "Target Ally / Target Enemy", match: /\bTarget (Ally|Enemy)\b/, rule: "The ally or enemy the card is played on. A card never targets more than one thing." },
+  { word: "Leaves", rule: "A hero Leaves when it dies, is replaced, or is Merged away." },
+  { word: "Merge", match: /\bMerges?\b/, rule: '"A Merges with B": A survives. A adds B\'s current attack, HP and max HP, and takes B\'s abilities and equipment (ignoring the equipment slot limit). B Leaves.' },
+  { word: "Dawn", rule: "Start-of-turn trigger. Fires before you play cards, heroes left to right. A hero played this turn first triggers next turn." },
+  { word: "Dusk", rule: "End-of-round trigger." },
+  { word: "Exhaust", rule: "Card is removed until the next fight." },
+  { word: "Unique", rule: "Card can only be played once.  Exhausts after playing and duplicate casts have no effect." },
+  { word: "Temporary", rule: "Card exhausts instead of discarding at end of turn." },
+  { word: "Unplayable", rule: "Can't be played." },
+  { word: "Keep", rule: "Stays in hand at the end of the turn." },
+  { word: "Shield", rule: "Absorbs damage. Expires each round and doesn't overheal." },
+  { word: "Ward", rule: "Negates the next hit completely, whatever its size, then breaks. Applies after Shield." },
+  { word: "Heal", match: /\bHeal(s|ed|ing)?\b/i, rule: "Heal X restores X HP to a minion." },
+  { word: "Recover", match: /\bRecover(s|ed)?\b/, rule: "A minion Recovers when a heal restores at least 1 HP. Overheal is not counted" },
+  { word: "Regrow", rule: "Minion heals X each Dawn this fight." },
+  { word: "Overgrowth", rule: "Healing past max HP raises max HP by the same amount" },
+  { word: "Heft", rule: "Attacks deal damage equal to the hero's current HP." },
+  { word: "Rally", match: /\b(attacks now|attacks? (once|twice|three times)|Left Ally attacks|will attack|, attack\b)/, rule: "An attack a card causes, outside the normal battle attack." },
+  { word: "Flurry X", match: /\bFlurry\b/, rule: "A unit attacks X additional times after its normal combat attack" },
+  { word: "Cards X", match: /\bCards \(?\d/, rule: "Triggers every X card plays." },
+  { word: "Permanent", match: /\bpermanent(ly)?\b/i, rule: "The effect lasts for the rest of the run" },
+  { word: "Starlight", rule: "You recover that much HP, up to your max. It heals you, never a hero." },
+  { word: "Chill", rule: "Attacks deal that much less. Halves at the end of the round." },
+  { word: "Poison", rule: "Loses that much HP after the enemy phase, then Poison drops by 1." },
+  { word: "X", match: /\bX\b/, rule: "X cost: spends all your remaining actions; X is how many." },
 ];
 
 export function keywordsIn(text: string): [string, string][] {
-  return KEYWORDS.filter(([word]) => new RegExp(`\\b${word}\\b`, "i").test(text));
+  return KEYWORDS.filter((k) => (k.match ?? new RegExp(`\\b${k.word}\\b`)).test(text)).map((k) => [k.word, k.rule]);
 }

@@ -5,6 +5,7 @@ import { cardElement } from "../src/game/cards";
 import type { Element } from "../src/game/types";
 
 const ELEMENTS: Element[] = ["wood", "fire", "earth", "metal", "water"];
+const WITH_ASTRAL: Element[] = [...ELEMENTS, "astral"];
 
 describe("card elements", () => {
   it("each elemental mechanic has one of the five elements, and every element has a mechanic", () => {
@@ -23,10 +24,14 @@ describe("card elements", () => {
   it("every built card has an element except nightmares, and elemental pools agree with their cards", () => {
     for (const c of ALL_CARDS) {
       if (c.category === "nightmare") expect(cardElement(c)).toBeUndefined();
-      else expect(ELEMENTS, c.id).toContain(cardElement(c));
+      else expect(WITH_ASTRAL, c.id).toContain(cardElement(c));
       const poolEl = MECHANIC_ELEMENT[c.pool as Mechanic];
       if (poolEl) expect(cardElement(c), c.id).toBe(poolEl);
     }
+  });
+
+  it("Astral Blessing is Astral, as the sheet says", () => {
+    expect(cardElement(ALL_CARDS.find((c) => c.id === "astralBlessing")!)).toBe("astral");
   });
 
   it("all five elements are present among built cards", () => {

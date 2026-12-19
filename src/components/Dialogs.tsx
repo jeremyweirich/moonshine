@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ALL_CARDS, cardDef } from "../data/cards";
 import { enemyDef } from "../data/enemies";
 import { FINAL_FLOOR } from "../data/islands";
-import { abilityText, cardName, isEquipment, isHero, keywordsIn, levelText, sortDeck } from "../game/cards";
+import { abilityText, cardName, isEquipment, isHero, keywordsIn, level, levelText, sortDeck } from "../game/cards";
 import { unitTag } from "../game/bosses";
 import { canWear, gearOn, heroSlots, pointsUsed } from "../game/run";
 import type { CardInst, FightState, RunState, Unit } from "../game/types";
@@ -77,18 +77,24 @@ export function UnitDetail({ unit, onClose }: { unit: Unit; onClose: () => void 
           {unit.poison > 0 && <p>Poison {unit.poison}: loses {unit.poison} HP after the enemy phase, then Poison drops by 1.</p>}
           {unit.boss && <p>{enemyDef(unit.id).partner ? "Boss. Kill both Lovers to win the fight." : "Boss. Kill it to win the fight."}</p>}
           {unit.goblin && <p>Treasure goblin. Drops gold as it takes damage, more if killed. Leaves at the end of the round. Doesn't attack.</p>}
-          {unit.abilities.map((a, i) => (
-            <p key={i}>
-              {abilityText(a)}
-              {a.trigger.k === "everyNCards" && (
-                <span className="muted">
-                  {" "}
-                  ({unit.counter % a.trigger.n}/{a.trigger.n})
-                </span>
-              )}
+          {unit.card && <p className="unit-text">{levelText(cardDef(unit.card.id), level(unit.card))}</p>}
+          {unit.side === "hero" &&
+            unit.equipment.map((c) => (
+              <p key={c.uid}>
+                <b>{cardName(c)}:</b> {levelText(cardDef(c.id), level(c))}
+              </p>
+            ))}
+          {unit.abilities
+            .filter((a) => a.gained)
+            .map((a, i) => (
+              <p key={i}>{abilityText(a)}</p>
+            ))}
+          {[...new Set(unit.abilities.flatMap((a) => (a.trigger.k === "everyNCards" ? [a.trigger.n] : [])))].map((n) => (
+            <p key={n} className="muted">
+              Cards {n}: {unit.counter % n}/{n}
             </p>
           ))}
-          {unit.side === "hero" && <p className="muted">Equipment: {unit.equipment.length ? unit.equipment.map(cardName).join(", ") : "none"}</p>}
+          {unit.side === "hero" && !unit.equipment.length && <p className="muted">Equipment: none</p>}
         </div>
       </div>
       <div className="actions">

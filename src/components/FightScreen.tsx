@@ -336,9 +336,10 @@ export function FightScreen({ fight, step, speed, onSpeed, onPlay, onEndTurn, on
         )}
       </div>
 
-      {(v.duskDawn || v.watchers.length > 0 || v.echo > 0) && (
+      {(v.duskDawn || !!v.stampede || v.watchers.length > 0 || v.echo > 0) && (
         <div className="fight-status">
           {v.duskDawn && <span className="status-chip sun">☀ Dawn at Dusk</span>}
+          {!!v.stampede && <span className="status-chip">Stampede {v.stampede}%</span>}
           {v.echo > 0 && <span className="status-chip">Next card copied{v.echo > 1 ? ` ×${v.echo}` : ""}</span>}
           {v.watchers.map((w) => (
             <span key={w.id} className="status-chip">

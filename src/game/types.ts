@@ -3,8 +3,8 @@
 export type Rarity = "starter" | "common" | "uncommon" | "rare";
 /** Nightmares are negative cards that clog the deck (Hesitation). */
 export type Category = "standard" | "hero" | "equipment" | "nightmare";
-/** The five Wu Xing elements. A card with none is colorless. */
-export type Element = "wood" | "fire" | "earth" | "metal" | "water";
+/** The five Wu Xing elements, plus Astral (Dragon's, outside the cycle). A card with none is colorless. */
+export type Element = "wood" | "fire" | "earth" | "metal" | "water" | "astral";
 /** What a card is dropped on. Hero cards ignore this: they go into a gap in the hero row. */
 export type TargetKind = "none" | "enemy" | "ally" | "any";
 
@@ -21,7 +21,7 @@ export type Effect =
   /** `times` times over (default 1); `x`: X times, plus `times`. */
   | { k: "buff"; atk: number; hp: number; times?: number; x?: boolean; to?: Spread }
   /**
-   * Restores HP up to max HP. Overgrowth: half the healing past max HP (rounded down) raises max HP.
+   * Restores HP up to max HP. Overgrowth: the healing past max HP raises max HP (times TUNING.overgrowth).
    * `perHealing`: once more for each other Healing card played this turn.
    */
   | { k: "heal"; n: number; overgrowth?: boolean; to?: Spread; perHealing?: boolean }
@@ -33,7 +33,7 @@ export type Effect =
   | { k: "push"; n: number }
   /** The next card you play is copied: its effects resolve again on the same target. */
   | { k: "echo" }
-  /** The target attacks now, `times` times; `heft`: dealing its max HP. */
+  /** The target attacks now (a Rally attack), `times` times; `heft`: dealing its current HP. */
   | { k: "attackNow"; times?: number; heft?: boolean }
   /** `discount`: the drawn cards cost that much less until played. */
   | { k: "draw"; n: number; discount?: number }
@@ -43,7 +43,8 @@ export type Effect =
   | { k: "equip"; atk: number; hp: number }
   /** The target gains an ability for the rest of the fight (equipment: while it's attached). */
   | { k: "grant"; ability: Ability }
-  | { k: "flurry" }
+  /** Flurry X: X more attacks after its normal combat attack. */
+  | { k: "flurry"; n: number }
   /** Triggers the Dawn effects of the target ally, or of every ally. `x`: X times (plus `times`). */
   | { k: "triggerDawn"; all: boolean; times: number; x?: boolean }
   /** Once this many more Dawn effects have triggered: draw, or the target ally attacks. */
@@ -88,20 +89,18 @@ export type Effect =
   /** This round the target's Ward doesn't break: it negates every hit. */
   | { k: "unyielding" }
   // Yoke
-  /** The target swaps places with the ally to its left. */
-  | { k: "swapLeft" }
   /** +atk/+hp for each ally next to the target. */
   | { k: "perNeighbor"; atk: number; hp: number }
-  /** Spreads the target's missing HP evenly over it and its neighbors, then heals each of them `heal`. */
+  /** Spreads the target's missing HP evenly over it and Adjacent Allies, then heals each of them `heal`. */
   | { k: "shareLoad"; heal: number }
   /** The target gains `pct` of the attack of the ally to its left. */
   | { k: "borrowAttack"; pct: number }
-  /** For the rest of the fight, buffs a hero gets from cards are also given to its neighbors. */
-  | { k: "harness" }
-  /** Every ally gets +atk/+hp for each Yoke ability on your heroes and their equipment. */
-  | { k: "perYoke"; atk: number; hp: number }
-  /** The target absorbs the ally to its right: its attack, max HP and equipment. That hero goes to exhaust. */
-  | { k: "absorbRight" };
+  /** The target Merges with its Left Ally. */
+  | { k: "mergeLeft" }
+  /** This round, when the target enemy takes damage, Adjacent Enemies take `pct` as much. */
+  | { k: "sharedFate"; pct: number }
+  /** For the rest of the fight, when an enemy takes damage, its Right Enemy takes `pct` as much. */
+  | { k: "stampede"; pct: number };
 
 /**
  * dawn: start of each player turn (and whenever something triggers Dawn effects).
@@ -115,8 +114,10 @@ export type Trigger =
   | { k: "onAttack" }
   | { k: "everyNCards"; n: number }
   | { k: "passive" }
-  /** This hero is healed. `hurt`: only if it wasn't at full HP. */
-  | { k: "healed"; hurt?: boolean }
+  /** This hero is healed (any heal on it, even at full HP). */
+  | { k: "healed" }
+  /** Recover: a heal restored at least 1 HP to this hero. The amount is the HP restored (overheal doesn't count). */
+  | { k: "recover" }
   /** Any of your heroes is healed (this one included). */
   | { k: "allyHealed" }
   /** This hero is played onto the board. */
@@ -131,16 +132,19 @@ export type Trigger =
   | { k: "afterAttack" }
   /** The ally to the left attacks (each hit). */
   | { k: "leftAttacks" }
-  /** The ally to the left dies or is replaced. */
+  /** Left Ally Leaves: it dies, is replaced, or is Merged away. */
   | { k: "leftLeaves" }
+  /** At Dusk, after End Turn and before the battle. */
+  | { k: "dusk" }
   /** At cleanup, before Shield expires. */
   | { k: "cleanup" };
 /**
- * left / right / adjacent: neighbours (not itself). it: the unit the trigger is about.
+ * left / right / adjacent: Left Ally, Right Ally, Adjacent Allies (not itself). selfAndLeft: it and Left Ally.
+ * it: the unit the trigger is about.
  * frontEnemy / secondEnemy: the first or second enemy in the row. attacker: who hit a broken Ward.
  */
 export type Scope =
-  "self" | "selfAndAdjacent" | "allAllies" | "left" | "right" | "adjacent" | "it" | "weakestEnemy" | "allEnemies" | "frontEnemy" | "secondEnemy" | "attacker";
+  "self" | "selfAndLeft" | "selfAndAdjacent" | "allAllies" | "left" | "right" | "adjacent" | "it" | "weakestEnemy" | "allEnemies" | "frontEnemy" | "secondEnemy" | "attacker";
 export type AbilityEffect =
   | { k: "buff"; atk: number; hp: number }
   /** `pct`: that share of the trigger's amount instead of n (rounded down). */
@@ -162,17 +166,23 @@ export type AbilityEffect =
   | { k: "inherit"; pct: number }
   /** Gains max HP: `pct` of its unspent Shield. */
   | { k: "shieldToMaxHp"; pct: number }
+  /** Pools its current HP with the scoped allies' and splits it evenly (no one past max HP; the overflow goes to the others). */
+  | { k: "splitHp" }
+  /** It Merges with the scoped ally (Left Ally). */
+  | { k: "merge" }
+  /** Permanent: +max HP for the rest of the run (and now). */
+  | { k: "permanentHp"; n: number }
   // Passives
   /** Your Dawn effects trigger one more time. */
   | { k: "dawnEcho" }
   /** Half of each hit on the scoped ally (rounded down) goes to this unit instead. */
   | { k: "shareDamage" }
-  /** Heals on this hero also heal the scoped ally by as much. */
-  | { k: "shareHealing" }
-  /** Cards that target this hero are copied on the scoped ally. */
+  /** Actions that target this hero are copied to the scoped ally. */
   | { k: "twin" }
-  /** Heft: its attacks deal its max HP instead of its attack. */
+  /** Heft: its attacks deal its current HP instead of its attack. */
   | { k: "heft" }
+  /** Its attacks deal its max HP instead of its attack (Boulder Bull). */
+  | { k: "maxHpStrike" }
   /** Its attacks deal its Shield instead of its attack. */
   | { k: "shieldStrike" }
   /** Its attacks deal `pct` of its max HP more. */
@@ -183,22 +193,22 @@ export type AbilityEffect =
   | { k: "wardMin"; n: number }
   /** All healing it receives has Overgrowth. */
   | { k: "overgrowAll" }
-  /** The scoped ally has +n attack. `whileLeft`: only while this hero has an ally to its left. */
-  | { k: "aura"; n: number; whileLeft?: boolean }
+  /** The scoped ally has +atk attack and +hp max HP while it's there. */
+  | { k: "aura"; atk: number; hp: number }
   /** Whenever an ally gains max HP, it gains `pct` more. */
   | { k: "maxHpMult"; pct: number }
   /** Whenever this hero gains max HP from a card, it gains n more. */
-  | { k: "cardMaxHp"; n: number }
-  /** It has every Yoke ability of the allies next to it (left and right stay relative to it). */
-  | { k: "starbound" };
+  | { k: "cardMaxHp"; n: number };
 export interface Ability {
   trigger: Trigger;
   scope: Scope;
   effect: AbilityEffect;
-  /** A Yoke ability (it names a neighbor); its text starts "Yoke:". */
-  yoke?: boolean;
   /** Given by this equipment card (uid), so it moves with it. */
   from?: number;
+  /** Gained in the fight from an action, or from a hero Merged into this one: shown apart from the hero card's own text. */
+  gained?: boolean;
+  /** The sheet's words for it, when a card quotes the ability it gives ('Target Ally gains "Dawn: …"'). */
+  text?: string;
 }
 
 export interface HeroStats {
@@ -242,6 +252,11 @@ export interface CardDef {
   base: CardLevel;
   /** Missing: the card can't be upgraded. */
   up?: CardLevel;
+  /**
+   * Rules text, copied exactly from the card sheet: "(base | up)" pairs pick a level, "-" is nothing. Heroes: base | promoted.
+   * Missing: generated from the effects.
+   */
+  text?: string;
 }
 
 /** A card in the deck. `up` is upgraded (or promoted, for heroes). */
@@ -257,6 +272,8 @@ export interface CardInst {
   temp?: boolean;
   /** Heroes: extra equipment slots (the golden promotion). */
   slots?: number;
+  /** Heroes: Permanent max HP gained over the run (Sprouting Calf). */
+  bonusHp?: number;
 }
 
 export interface EnemyDef {
@@ -364,6 +381,10 @@ export interface Unit {
   unyielding?: boolean;
   /** For the view: what its attacks deal now (Heft, auras, …), if not its attack. */
   strike?: number;
+  /** Max HP it has from auras now (Oxbow), so the aura can be taken back when it ends. */
+  auraHp?: number;
+  /** This round, Adjacent Enemies take this share of the damage it takes (Shared Fate). */
+  fate?: number;
   // Enemies
   boss?: boolean;
   goblin?: boolean;
@@ -441,7 +462,10 @@ export interface FightState {
   wardBreaksLast: number;
   /** Fight-long effects of played cards. */
   regrowOvergrowth?: boolean;
-  harness?: boolean;
+  /** Stampede: when an enemy takes damage, its Right Enemy takes this share of it. */
+  stampede?: number;
+  /** Permanent max HP heroes gained this fight, by hero card uid; the run keeps it after a win. */
+  permanent: Record<number, number>;
   /** Watchful Discipline: Shield it gives, and the round it last fired. */
   watchful?: { shield: number; round: number };
   /** Extra cards to draw at the start of the next turn. */
@@ -522,6 +546,8 @@ export interface FightView {
   status: FightStatus;
   watchers: Watcher[];
   duskDawn: boolean;
+  /** Stampede's share, if it's in play. */
+  stampede?: number;
   echo: number;
   choice?: Choice;
 }

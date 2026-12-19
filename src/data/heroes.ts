@@ -7,7 +7,7 @@ const OX: HeroStats = {
   hp: 10,
   slots: 2,
   abilities: [
-    { trigger: { k: "passive" }, scope: "left", effect: { k: "shareDamage" }, yoke: true },
+    { trigger: { k: "passive" }, scope: "left", effect: { k: "shareDamage" } },
     { trigger: { k: "dawn" }, scope: "self", effect: { k: "buff", atk: 1, hp: 2 } },
   ],
 };
@@ -20,6 +20,7 @@ export const HEROES: CardDef[] = [
     rarity: "starter",
     spirit: "ox",
     element: "earth",
+    text: "Shares damage with Left Ally.\nDawn: gain +1/+2",
     // Always promoted, so both levels are the same hero.
     base: { cost: 1, hero: OX },
     up: { cost: 1, hero: OX },

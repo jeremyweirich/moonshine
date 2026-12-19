@@ -1,49 +1,87 @@
 import type { CardDef } from "../../game/types";
 import { ability, grant, poolKit } from "./kit";
 
-// Ox's signature: Yoke, bonuses between heroes standing next to each other.
+// Ox's signature: Yoke, heroes working with their neighbors (Left Ally, Right Ally, Adjacent Allies) and Merging.
 // Heroes and actions are Earth; the equipment is Wood (a wooden yoke).
 
 const { hero, gear, card } = poolKit("yoke", { hero: "earth", standard: "earth", equipment: "wood" });
-const yoke = (trigger: Parameters<typeof ability>[0], scope: Parameters<typeof ability>[1], effect: Parameters<typeof ability>[2]) => ability(trigger, scope, effect, true);
 
 export const YOKE_POOL: CardDef[] = [
   // Heroes
-  hero("nurseCow", "Nurse Cow", "common", 1, "low/high", [yoke("passive", "right", { k: "shareHealing" })]),
-  hero("twinCalf", "Twin Calf", "uncommon", 1, "med/med", [yoke("passive", "right", { k: "twin" })]),
-  hero("ploughmate", "Ploughmate", "uncommon", 1, "med/low", [
-    [yoke("passive", "self", { k: "aura", n: 3, whileLeft: true })],
-    [yoke("passive", "self", { k: "aura", n: 5, whileLeft: true })],
+  hero("nurseCow", "Nurse Cow", "common", 1, "low/med", "Actions that target this hero are copied to Right Ally.", [ability("passive", "right", { k: "twin" })]),
+  hero("twinCalf", "Twin Calf", "uncommon", 1, "med/med", "Dawn: this hero and Left Ally gain +1/+1", [ability("dawn", "selfAndLeft", { k: "buff", atk: 1, hp: 1 })]),
+  hero("ploughmate", "Ploughmate", "uncommon", 1, "med/low", "Dusk: split HP evenly with (Left Ally | Adjacent Allies).", [
+    [ability("dusk", "left", { k: "splitHp" })],
+    [ability("dusk", "adjacent", { k: "splitHp" })],
   ]),
-  hero("leadOx", "Lead Ox", "rare", [3, 2], "med/med", [yoke("afterAttack", "left", { k: "attack" })]),
+  hero("leadOx", "Lead Ox", "rare", [3, 2], "med/med", "After this hero attacks, Left Ally attacks.", [ability("afterAttack", "left", { k: "attack" })]),
 
   // Equipment
-  gear("leadRope", "Lead Rope", "common", 1, [grant(yoke("dawn", "right", { k: "buff", atk: 1, hp: 0 }))], [grant(yoke("dawn", "right", { k: "buff", atk: 2, hp: 0 }))]),
-  gear("oxbow", "Oxbow", "common", 1, [grant(yoke("gainShield", "left", { k: "shield", n: 0, pct: 50 }))], [grant(yoke("gainShield", "left", { k: "shield", n: 0, pct: 100 }))]),
-  gear("memorialBell", "Memorial Bell", "uncommon", 1, [grant(yoke("leftLeaves", "self", { k: "inherit", pct: 50 }))], [grant(yoke("leftLeaves", "self", { k: "inherit", pct: 100 }))]),
-  gear("droversGoad", "Drover's Goad", "uncommon", 1, [grant(yoke("onAttack", "right", { k: "buff", atk: 1, hp: 1 }))], [
-    grant(yoke("onAttack", "right", { k: "buff", atk: 2, hp: 2 })),
+  // Lead Rope grows Right Ally at Dawn (a playtest change, kept over the sheet's "Right Ally has +(4 | 8) attack.").
+  gear("leadRope", "Lead Rope", "common", 1, "Dawn: Right Ally gains +(1 | 2) attack.", [grant(ability("dawn", "right", { k: "buff", atk: 1, hp: 0 }))], [
+    grant(ability("dawn", "right", { k: "buff", atk: 2, hp: 0 })),
   ]),
-  gear("starboundYoke", "Starbound Yoke", "rare", [3, 2], [grant(ability("passive", "self", { k: "starbound" }))]),
-  gear("furrowPlough", "Furrow Plough", "rare", 2, [grant(yoke("leftAttacks", "secondEnemy", { k: "damage", n: 0, pct: 50, of: "attack" }))], [
-    grant(yoke("leftAttacks", "secondEnemy", { k: "damage", n: 0, pct: 100, of: "attack" })),
+  gear("oxbow", "Oxbow", "common", 1, "Left Ally has +(10 | 20) max HP.", [grant(ability("passive", "left", { k: "aura", atk: 0, hp: 10 }))], [
+    grant(ability("passive", "left", { k: "aura", atk: 0, hp: 20 })),
   ]),
+  gear("memorialBell", "Memorial Bell", "uncommon", 1, "When Left Ally Leaves, gain (half | all) its attack and max HP.", [
+    grant(ability("leftLeaves", "self", { k: "inherit", pct: 50 })),
+  ], [grant(ability("leftLeaves", "self", { k: "inherit", pct: 100 }))]),
+  gear("droversGoad", "Drover's Goad", "uncommon", 1, "When this hero attacks, Right Ally gains +(1 | 2)/+(1 | 2).", [
+    grant(ability("onAttack", "right", { k: "buff", atk: 1, hp: 1 })),
+  ], [grant(ability("onAttack", "right", { k: "buff", atk: 2, hp: 2 }))]),
+  gear("doubleHarness", "Double Harness", "rare", [2, 1], "Dusk: Merge with Left Ally.", [grant(ability("dusk", "left", { k: "merge" }))]),
+  gear("furrowPlough", "Furrow Plough", "rare", 2, "When Left Ally attacks, deal (50% | 100%) of this hero's attack to the second enemy.", [
+    grant(ability("leftAttacks", "secondEnemy", { k: "damage", n: 0, pct: 50, of: "attack" })),
+  ], [grant(ability("leftAttacks", "secondEnemy", { k: "damage", n: 0, pct: 100, of: "attack" }))]),
 
   // Actions
-  card("sideBySide", "Side by Side", "common", { cost: 1, target: "ally", effects: [{ k: "buff", atk: 2, hp: 4, to: "withRight" }] }, {
-    effects: [{ k: "buff", atk: 4, hp: 6, to: "withRight" }],
+  card("sideBySide", "Side by Side", "common", "Target Ally and Right Ally gain +(1 | 2)/+(2 | 3).", {
+    cost: 1,
+    target: "ally",
+    effects: [{ k: "buff", atk: 1, hp: 2, to: "withRight" }],
+  }, { effects: [{ k: "buff", atk: 2, hp: 3, to: "withRight" }] }),
+  card("teamPull", "Team Pull", "common", "Target Ally and Left Ally gain (4 | 6) Shield.", { cost: 1, target: "ally", effects: [{ k: "shield", n: 4, to: "withLeft" }] }, {
+    effects: [{ k: "shield", n: 6, to: "withLeft" }],
   }),
-  card("teamPull", "Team Pull", "common", { cost: 1, target: "ally", effects: [{ k: "shield", n: 4, to: "withLeft" }] }, { effects: [{ k: "shield", n: 6, to: "withLeft" }] }),
-  card("hitchUp", "Hitch Up", "common", { cost: 1, target: "ally", effects: [grant(yoke("passive", "left", { k: "shareDamage" }))] }, {
-    effects: [grant(yoke("passive", "left", { k: "shareDamage" })), { k: "draw", n: 1 }],
+  card("hitchUp", "Hitch Up", "common", 'Target Ally gains "Shares damage with Left Ally." Exhaust.', {
+    cost: 2,
+    target: "ally",
+    exhaust: true,
+    effects: [grant({ ...ability("passive", "left", { k: "shareDamage" }), text: "Shares damage with Left Ally." })],
+  }, { cost: 1 }),
+  card("sharedFate", "Shared Fate", "uncommon", "This turn, when Target Enemy takes damage, Adjacent Enemies take (50% | 100%) as much.", {
+    cost: 1,
+    target: "enemy",
+    effects: [{ k: "sharedFate", pct: 50 }],
+  }, { effects: [{ k: "sharedFate", pct: 100 }] }),
+  card("closeRanks", "Close Ranks", "uncommon", "Target Ally gains +(3 | 5)/+(3 | 5) for each Adjacent Ally.", {
+    cost: 1,
+    target: "ally",
+    effects: [{ k: "perNeighbor", atk: 3, hp: 3 }],
+  }, { effects: [{ k: "perNeighbor", atk: 5, hp: 5 }] }),
+  // The sheet leaves its cost blank; (1 | 0) by the designer's call.
+  card("herdInstinct", "Herd Instinct", "uncommon", 'Target Ally gains "Dawn: Adjacent Allies gain +1/+1."', {
+    cost: 1,
+    target: "ally",
+    effects: [grant({ ...ability("dawn", "adjacent", { k: "buff", atk: 1, hp: 1 }), text: "Dawn: Adjacent Allies gain +1/+1." })],
+  }, { cost: 0 }),
+  card("borrowedStrength", "Borrowed Strength", "uncommon", "Target Ally gains (half | all) of Left Ally's attack.", {
+    cost: 1,
+    target: "ally",
+    needs: "left",
+    effects: [{ k: "borrowAttack", pct: 50 }],
+  }, { effects: [{ k: "borrowAttack", pct: 100 }] }),
+  card("shareTheLoad", "Share the Load", "rare", "Spread Target Ally's missing HP evenly across it and Adjacent Allies. (| Heal each 5.)", {
+    cost: 1,
+    target: "ally",
+    effects: [{ k: "shareLoad", heal: 0 }],
+  }, { effects: [{ k: "shareLoad", heal: 5 }] }),
+  card("stampede", "Stampede", "rare", "For the rest of the fight, when an enemy takes damage, its Right Enemy takes (25% | 50%) as much. Unique.", {
+    cost: 2,
+    effects: [{ k: "stampede", pct: 25 }],
+  }, { effects: [{ k: "stampede", pct: 50 }] }, { unique: true }),
+  card("oneBody", "One Body", "rare", "Target Ally Merges with Left Ally. Exhaust.", { cost: 3, target: "ally", needs: "left", exhaust: true, effects: [{ k: "mergeLeft" }] }, {
+    cost: 2,
   }),
-  card("changePlaces", "Change Places", "uncommon", { cost: 1, target: "ally", needs: "left", effects: [{ k: "swapLeft" }] }, { cost: 0 }),
-  card("closeRanks", "Close Ranks", "uncommon", { cost: 1, target: "ally", effects: [{ k: "perNeighbor", atk: 2, hp: 2 }] }, { effects: [{ k: "perNeighbor", atk: 3, hp: 3 }] }),
-  card("shareTheLoad", "Share the Load", "uncommon", { cost: 1, target: "ally", effects: [{ k: "shareLoad", heal: 0 }] }, { effects: [{ k: "shareLoad", heal: 2 }] }),
-  card("borrowedStrength", "Borrowed Strength", "uncommon", { cost: 1, target: "ally", needs: "left", effects: [{ k: "borrowAttack", pct: 50 }] }, {
-    effects: [{ k: "borrowAttack", pct: 100 }],
-  }),
-  card("greatHarness", "Great Harness", "rare", { cost: 2, exhaust: true, effects: [{ k: "harness" }] }, { cost: 1 }),
-  card("fieldOfPlenty", "Field of Plenty", "rare", { cost: 2, exhaust: true, effects: [{ k: "perYoke", atk: 1, hp: 1 }] }, { effects: [{ k: "perYoke", atk: 2, hp: 2 }] }),
-  card("oneBody", "One Body", "rare", { cost: 3, target: "ally", needs: "right", exhaust: true, effects: [{ k: "absorbRight" }] }, { cost: 2 }),
 ];

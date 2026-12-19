@@ -444,8 +444,8 @@ export const weather = (s: FightState): Weather | undefined => on(s, "fickleSky"
 export const chillFactor = (s: FightState) => (weather(s) === "rain" ? 2 : 1);
 
 const CYCLE: Element[] = ["wood", "fire", "earth", "metal", "water"];
-/** The overcoming cycle: each element overcomes the one it maps to. */
-const OVERCOMES: Record<Element, Element> = { wood: "earth", earth: "water", water: "fire", fire: "metal", metal: "wood" };
+/** The overcoming cycle: each element overcomes the one it maps to. Astral is outside the cycle. */
+const OVERCOMES: Partial<Record<Element, Element>> = { wood: "earth", earth: "water", water: "fire", fire: "metal", metal: "wood" };
 const WEATHER_NAME: Record<Weather, string> = { rain: "Rain", wind: "Wind", lightning: "Lightning", sun: "Sun", fog: "Fog" };
 
 function sourceElement(src: DamageSource): Element | undefined {

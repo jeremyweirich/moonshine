@@ -37,30 +37,34 @@ const turn = (s: FightState) => endTurn(s).state;
 const hp = (s: FightState, i: number) => [s.heroes[i].hp, s.heroes[i].maxHp];
 
 describe("Healing", () => {
-  it("Sprouting Calf grows when healed while hurt; Thornheart Druid hits every enemy", () => {
+  it("Sprouting Calf: Recover gains 1 max HP for the rest of the run; Thornheart Druid's Recover hits every enemy", () => {
     let s = setup(["sproutingCalf", "thornheartDruid"]);
+    const calf = s.heroes[0].card!.uid;
     s.heroes[0].hp = 5;
     s = cast(s, "poultice", on(s, 0));
     expect(hp(s, 0)).toEqual([11, 11]);
-    expect(s.heroes[0].attack).toBe(3);
-    // At full HP: Overgrowth turns all 5 into max HP, but it wasn't hurt, so no +1/+1.
+    expect(s.permanent[calf]).toBe(1);
+    // At full HP: Overgrowth turns all 5 into max HP, but nothing was recovered, so no gain.
     s = cast(s, "poultice", on(s, 0));
     expect(hp(s, 0)).toEqual([11, 16]);
-    expect(s.heroes[0].attack).toBe(3);
+    expect(s.permanent[calf]).toBe(1);
     const before = s.enemies[0].hp;
     s.heroes[1].hp = 1;
     s = cast(s, "mend", on(s, 1));
     expect(s.enemies[0].hp).toBe(before - 5);
   });
 
-  it("Willow Nurse heals the ally to her left when an ally is healed; Herbalist buffs whoever was healed", () => {
+  it("Willow Nurse heals Left Ally every 3 cards; Herbalist buffs whoever was healed", () => {
     let s = setup(["knight", "willowNurse", "herbalist"]);
     s.heroes[0].hp = 1;
     s.heroes[2].hp = 1;
     s = cast(s, "poultice", on(s, 2));
-    // Herbalist healed (+1/+1), Willow heals the Knight for 1 (+1/+1 from Herbalist), and Willow's heal doesn't set her off again.
-    expect([s.heroes[0].attack, s.heroes[0].hp]).toEqual([4, 3]);
+    // Herbalist healed (+1/+1). Willow Nurse has seen 2 cards (Herbalist, Poultice): nothing yet.
+    expect([s.heroes[0].attack, s.heroes[0].hp]).toEqual([3, 1]);
     expect([s.heroes[2].attack, s.heroes[2].hp, s.heroes[2].maxHp]).toEqual([6, 6, 7]);
+    s = cast(s, "focus");
+    // The third card: Willow heals the Knight for 1, and Herbalist gives it +1/+1.
+    expect([s.heroes[0].attack, s.heroes[0].hp]).toEqual([4, 3]);
   });
 
   it("Regrow stacks into one Dawn heal, and Evergreen gives it Overgrowth", () => {
@@ -156,16 +160,21 @@ describe("Thick", () => {
     expect([s.heroes[0].maxHp, s.heroes[1].maxHp]).toEqual([7, 6]);
   });
 
-  it("Heft attacks deal max HP; Ramming Horns adds a share of it; Tower Pavise deals Shield", () => {
+  it("Boulder Bull hits for max HP; Heft hits for current HP; Ramming Horns adds a share of max HP; Tower Pavise deals Shield", () => {
     let s = setup(["boulderBull"]);
+    s.heroes[0].hp = 4;
     let before = s.enemies[0].hp;
     s = turn(s);
     expect(s.enemies[0].hp).toBe(before - 10);
 
     s = setup(["squire"]);
+    s.heroes[0].hp = 4;
     before = s.enemies[0].hp;
     s = cast(s, "earthshakerCharge", on(s, 0));
-    expect(s.enemies[0].hp).toBe(before - 6);
+    expect(s.enemies[0].hp).toBe(before - 4);
+    s = cast(s, "heartOfTheMountain", on(s, 0));
+    expect(power(s.heroes[0], s)).toBe(4);
+    s = setup(["squire"]);
     s = cast(s, "rammingHorns+", on(s, 0));
     expect(power(s.heroes[0], s)).toBe(2 + 3);
 
@@ -374,53 +383,68 @@ describe("Ward", () => {
 });
 
 describe("Yoke", () => {
-  it("Nurse Cow shares healing with the ally to its right", () => {
+  it("Nurse Cow copies actions played on it to Right Ally", () => {
     let s = setup(["nurseCow", "squire"]);
-    s.heroes[0].hp = 1;
-    s.heroes[1].hp = 1;
-    s = cast(s, "poultice", on(s, 0));
-    expect([s.heroes[0].hp, s.heroes[1].hp]).toEqual([6, 6]);
-  });
-
-  it("Twin Calf copies actions played on it onto the ally to its right", () => {
-    let s = setup(["twinCalf", "squire"]);
     s = cast(s, "heartyMeal", on(s, 0));
     expect([s.heroes[0].maxHp, s.heroes[1].maxHp]).toEqual([11, 12]);
   });
 
-  it("Ploughmate adds attack; Lead Rope grows the ally to the right at Dawn; Starbound Yoke borrows its neighbors' Yoke abilities", () => {
-    let s = setup(["ploughmate"]);
-    expect(power(s.heroes[0], s)).toBe(5);
-    s = setup(["squire", "ploughmate"]);
-    expect(power(s.heroes[1], s)).toBe(8);
-    expect(view(s).heroes[1].strike).toBe(8);
-
-    s = setup(["squire", "squire", "squire"]);
-    s = cast(s, "leadRope+", on(s, 0));
-    s = cast(s, "starboundYoke", on(s, 1));
+  it("Twin Calf: Dawn gives it and Left Ally +1/+1", () => {
+    let s = setup(["squire", "twinCalf"]);
     s = turn(s);
-    // The middle Squire gets +2 from Lead Rope, and with Starbound Yoke it has Lead Rope's Yoke too, pointing at its own right.
-    expect(s.heroes.map((h) => h.attack)).toEqual([2, 4, 4]);
+    expect(s.heroes.map((h) => h.attack)).toEqual([3, 6]);
   });
 
-  it("Lead Ox: after it attacks, the ally to its left attacks again", () => {
+  it("Ploughmate splits HP evenly at Dusk; nobody goes past max HP, and the overflow goes to the others", () => {
+    let s = setup(["squire", "ploughmate"]);
+    s.heroes[0].hp = 1;
+    s = turn(s);
+    // 3 HP between them: 2 for the Squire, 1 for Ploughmate (odd points go left to right).
+    expect(s.heroes.map((h) => h.hp)).toEqual([2, 1]);
+
+    s = setup(["squire", "ploughmate+", "squire"]);
+    s.heroes[0].hp = 1;
+    s.heroes[2].maxHp = 20;
+    s.heroes[2].hp = 19;
+    s = turn(s);
+    // 24 HP: Ploughmate is capped at 4 and the left Squire at 6, so the right Squire keeps the rest.
+    expect(s.heroes.map((h) => h.hp)).toEqual([6, 4, 14]);
+  });
+
+  it("Lead Rope grows Right Ally at Dawn", () => {
+    let s = setup(["squire", "squire"]);
+    s = cast(s, "leadRope+", on(s, 0));
+    s = turn(s);
+    expect(s.heroes.map((h) => h.attack)).toEqual([2, 4]);
+  });
+
+  it("Lead Ox: after it attacks, Left Ally attacks again", () => {
     let s = setup(["squire", "leadOx"]);
     const before = s.enemies[0].hp;
     s = turn(s);
     expect(s.enemies[0].hp).toBe(before - 2 - 5 - 2);
   });
 
-  it("Oxbow passes half its Shield to the left; Drover's Goad buffs the ally to the right", () => {
+  it("Oxbow: Left Ally has more max HP while the Oxbow's wearer stands to its right", () => {
     let s = setup(["squire", "squire"]);
-    s = cast(s, "oxbow", on(s, 1));
-    s = cast(s, "snort", on(s, 1));
-    expect([s.heroes[0].shield, s.heroes[1].shield]).toEqual([2, 5]);
+    s = cast(s, "oxbow+", on(s, 1));
+    expect(hp(s, 0)).toEqual([26, 26]);
+    s.heroes[0].hp = 20;
+    // The wearer dies: the aura goes, and HP is capped at the max HP left.
+    s.heroes[1].hp = 1;
+    s = cast(s, "cleansingSmoke");
+    expect(s.heroes).toHaveLength(1);
+    expect(hp(s, 0)).toEqual([6, 6]);
+  });
+
+  it("Drover's Goad buffs Right Ally when its wearer attacks", () => {
+    let s = setup(["squire", "squire"]);
     s = cast(s, "droversGoad", on(s, 0));
     s = turn(s);
     expect(s.heroes[1].attack).toBe(3);
   });
 
-  it("Memorial Bell: when the ally to its left dies, the wearer takes half its stats", () => {
+  it("Memorial Bell: when Left Ally Leaves, the wearer takes half its stats", () => {
     let s = setup(["squire", "priest"]);
     s = cast(s, "memorialBell", on(s, 1));
     s.enemies[0].attack = 50;
@@ -429,7 +453,7 @@ describe("Yoke", () => {
     expect([s.heroes[0].attack, s.heroes[0].maxHp]).toEqual([2, 9]);
   });
 
-  it("Furrow Plough hits the second enemy when the ally to its left attacks", () => {
+  it("Furrow Plough hits the second enemy when Left Ally attacks", () => {
     let s = setup(
       ["squire", "priest"],
       [
@@ -446,55 +470,93 @@ describe("Yoke", () => {
   it("Side by Side, Team Pull, Close Ranks, Borrowed Strength", () => {
     let s = setup(["squire", "knight", "squire"]);
     s = cast(s, "sideBySide", on(s, 0));
-    expect(s.heroes.map((h) => h.attack)).toEqual([4, 5, 2]);
+    expect(s.heroes.map((h) => h.attack)).toEqual([3, 4, 2]);
+    expect(s.heroes.map((h) => h.maxHp)).toEqual([8, 8, 6]);
     s = cast(s, "teamPull", on(s, 1));
     expect(s.heroes.map((h) => h.shield)).toEqual([4, 4, 0]);
     s = cast(s, "closeRanks", on(s, 1));
-    expect(s.heroes[1].attack).toBe(9);
+    expect(s.heroes[1].attack).toBe(10);
     expect(validTargets(s, c("borrowedStrength")).length).toBe(2);
     s = cast(s, "borrowedStrength+", on(s, 2));
-    expect(s.heroes[2].attack).toBe(11);
+    expect(s.heroes[2].attack).toBe(12);
   });
 
-  it("Hitch Up shares the left ally's damage; Change Places swaps two heroes", () => {
+  it("Hitch Up: Target Ally shares Left Ally's damage; it costs (2 | 1) and exhausts", () => {
     let s = setup(["squire", "knight"]);
-    expect(validTargets(s, c("changePlaces"))).toEqual([on(s, 1)]);
-    s = cast(s, "hitchUp", on(s, 1));
+    expect([cardCost(c("hitchUp")), cardCost(c("hitchUp+"))]).toEqual([2, 1]);
+    const card = c("hitchUp");
+    s = cast(s, card, on(s, 1));
+    expect(s.exhaust.map((x) => x.uid)).toContain(card.uid);
     s.enemies[0].attack = 4;
     s = turn(s);
     expect([s.heroes[0].hp, s.heroes[1].hp]).toEqual([4, 5]);
-    s = cast(s, "changePlaces", on(s, 1));
-    expect(s.heroes.map((h) => h.id)).toEqual(["knight", "squire"]);
   });
 
-  it("Share the Load spreads a wound over the hero and its neighbors", () => {
+  it("Share the Load spreads a wound over the hero and Adjacent Allies, and heals each 5 when upgraded", () => {
     let s = setup(["squire", "knight", "priest"]);
     s.heroes[1].hp = 1;
-    s = cast(s, "shareTheLoad+", on(s, 1));
-    // 5 missing: 1 each to the neighbors, so the Knight gets 2 back; then everyone heals 2.
-    expect(s.heroes.map((h) => h.hp)).toEqual([6, 5, 6]);
+    // 5 missing: 1 each to the neighbors, so the Knight gets 2 back.
+    expect(cast(s, "shareTheLoad", on(s, 1)).heroes.map((h) => h.hp)).toEqual([5, 3, 5]);
+    expect(cast(s, "shareTheLoad+", on(s, 1)).heroes.map((h) => h.hp)).toEqual([6, 6, 6]);
   });
 
-  it("Great Harness spreads card buffs to neighbors; Field of Plenty counts Yoke abilities", () => {
-    let s = setup(["squire", "knight", "priest"]);
-    s = cast(s, "greatHarness");
-    s = cast(s, "heartyMeal", on(s, 1));
-    expect(s.heroes.map((h) => h.maxHp)).toEqual([12, 12, 12]);
-
-    s = setup(["nurseCow", "twinCalf"]);
-    s = cast(s, "fieldOfPlenty");
-    expect(s.heroes.map((h) => h.attack)).toEqual([4, 7]);
+  it("Herd Instinct: Target Ally gains a Dawn that grows Adjacent Allies", () => {
+    let s = setup(["squire", "priest", "squire"]);
+    expect(cardCost(c("herdInstinct+"))).toBe(0);
+    s = cast(s, "herdInstinct", on(s, 1));
+    s = turn(s);
+    expect(s.heroes.map((h) => h.attack)).toEqual([3, 1, 3]);
   });
 
-  it("One Body absorbs the ally to the right, equipment and all", () => {
+  const three: Arrival[] = [
+    { round: 1, enemyId: "duskmaw" },
+    { round: 1, enemyId: "dummy" },
+    { round: 1, enemyId: "dummy" },
+  ];
+
+  it("Shared Fate: this round, Adjacent Enemies take a share of the damage Target Enemy takes", () => {
+    let s = setup(["squire"], three);
+    s = cast(s, "sharedFate", enemy(s, 1));
+    const before = s.enemies.map((e) => e.hp);
+    s = cast(s, "javelin", enemy(s, 1));
+    expect(s.enemies.map((e, i) => before[i] - e.hp)).toEqual([2, 5, 2]);
+    // It lasts through the battle: the Squire's attack on the front enemy doesn't splash, but ends at cleanup.
+    s = turn(s);
+    expect(s.enemies[1].fate).toBeUndefined();
+  });
+
+  it("Stampede: for the rest of the fight, an enemy's Right Enemy takes a share; it's Unique", () => {
+    let s = setup(["squire"], three);
+    const card = c("stampede+");
+    s = cast(s, card, { k: "none" });
+    expect(s.exhaust.map((x) => x.uid)).toContain(card.uid);
+    const before = s.enemies.map((e) => e.hp);
+    s = cast(s, "javelin", enemy(s, 0));
+    // Passed-on damage isn't passed on again.
+    expect(s.enemies.map((e, i) => before[i] - e.hp)).toEqual([5, 2, 0]);
+  });
+
+  it("One Body: Target Ally Merges with Left Ally, taking its stats and equipment", () => {
     let s = setup(["squire", "knight"]);
-    s = cast(s, "sword", on(s, 1));
-    expect(validTargets(s, c("oneBody"))).toEqual([on(s, 0)]);
-    s = cast(s, "oneBody", on(s, 0));
-    expect(s.heroes.map((h) => h.id)).toEqual(["squire"]);
+    s = cast(s, "sword", on(s, 0));
+    expect(validTargets(s, c("oneBody"))).toEqual([on(s, 1)]);
+    s = cast(s, "oneBody", on(s, 1));
+    expect(s.heroes.map((h) => h.id)).toEqual(["knight"]);
     expect([s.heroes[0].attack, s.heroes[0].maxHp, s.heroes[0].hp]).toEqual([9, 12, 12]);
     expect(s.heroes[0].equipment.map((e) => e.id)).toEqual(["sword"]);
-    expect(s.exhaust.map((e) => e.id)).toContain("knight");
+    // The Squire's own Dawn came along, shown as gained.
+    expect(s.heroes[0].abilities.some((a) => a.trigger.k === "dawn" && a.gained)).toBe(true);
+    expect(s.exhaust.map((e) => e.id)).toContain("squire");
+  });
+
+  it("Double Harness: at Dusk, the wearer Merges with Left Ally, which Leaves (Memorial Bell sees it)", () => {
+    let s = setup(["squire", "knight"]);
+    s = cast(s, "doubleHarness", on(s, 1));
+    s = cast(s, "memorialBell", on(s, 1));
+    s = turn(s);
+    expect(s.heroes.map((h) => h.id)).toEqual(["knight"]);
+    // 3 + 2 merged + 1 from the Bell, then +1 from its own attack.
+    expect(s.heroes[0].attack).toBe(7);
   });
 });
 
@@ -508,11 +570,16 @@ describe("Ox pools", () => {
     for (const d of ALL_CARDS.filter((d) => d.pool === "yoke")) expect(d.element).toBe(d.category === "equipment" ? "wood" : "earth");
   });
 
-  it("text reads from the effects", () => {
-    expect(cardText(c("leadOx"))).toBe("Yoke: after attacking, the ally to its left attacks.");
-    expect(cardText(c("brassSentry+"))).toBe("When attacking: it gets Ward 2.");
-    expect(cardText(c("leadRope"))).toBe("Yoke: at Dawn, the ally to the wearer's right gets +1/+0.");
-    expect(cardText(c("sapPoultice"))).toBe("A hero gets Regrow 3.");
-    expect(cardText(c("steelResolve+"))).toBe("A hero gets Ward 1. If that Ward breaks this round, return this card to your hand (it costs 0).");
+  it("card text is the sheet's, with each (base | up) pair resolved", () => {
+    expect(cardText(c("leadOx"))).toBe("After this hero attacks, Left Ally attacks.");
+    expect(cardText(c("oxbow+"))).toBe("Left Ally has +20 max HP.");
+    expect(cardText(c("closeRanks+"))).toBe("Target Ally gains +5/+5 for each Adjacent Ally.");
+    expect(cardText(c("sapPoultice"))).toBe("Give Target Ally Regrow 3.");
+    expect(cardText(c("steelResolve"))).toBe("Give Target Ally Ward. If that Ward breaks this round, return this card to your hand.");
+    expect(cardText(c("steelResolve+"))).toBe("Give Target Ally Ward. If that Ward breaks this round, return this card to your hand and it costs 0 this turn.");
+    expect(cardText(c("reforge+"))).toBe("Target Ally gains Ward for each Ward that broke last round (at least 1, at most 3).");
+    expect(cardText(c("earthshakerCharge"))).toBe("Target Ally attacks now with Heft. Exhaust");
+    expect(cardText(c("earthshakerCharge+"))).toBe("Target Ally attacks now with Heft.");
+    expect(cardText(c("ploughmate+"))).toBe("Dusk: split HP evenly with Adjacent Allies.");
   });
 });

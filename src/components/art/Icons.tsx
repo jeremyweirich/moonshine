@@ -15,6 +15,8 @@ const ELEMENT_PATHS: Record<Element, string> = {
   // A droplet with a highlight.
   water:
     "M12 2C12 2 4.6 10.6 4.6 15.2A7.4 7.4 0 0 0 19.4 15.2C19.4 10.6 12 2 12 2ZM8.4 14.6C8.4 17 9.6 18.6 11.6 19.2C10 19.6 7.4 18.2 7.4 15.2C7.4 13.6 8 12.4 8.8 11.2C8.6 12.4 8.4 13.4 8.4 14.6Z",
+  // An eight-point star.
+  astral: "M12 1.5L13.6 8.1L18.7 5.3L15.9 10.4L22.5 12L15.9 13.6L18.7 18.7L13.6 15.9L12 22.5L10.4 15.9L5.3 18.7L8.1 13.6L1.5 12L8.1 10.4L5.3 5.3L10.4 8.1Z",
 };
 
 export const ELEMENT_COLOR: Record<Element, string> = {
@@ -23,9 +25,10 @@ export const ELEMENT_COLOR: Record<Element, string> = {
   earth: "#A87A34",
   metal: "#7E8A9A",
   water: "#2E6CA8",
+  astral: "#5B4A9E",
 };
 
-export const ELEMENT_NAME: Record<Element, string> = { wood: "Wood", fire: "Fire", earth: "Earth", metal: "Metal", water: "Water" };
+export const ELEMENT_NAME: Record<Element, string> = { wood: "Wood", fire: "Fire", earth: "Earth", metal: "Metal", water: "Water", astral: "Astral" };
 
 export function ElementIcon({ element, className = "" }: { element: Element; className?: string }) {
   return (

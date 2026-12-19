@@ -213,6 +213,14 @@ describe("Dawn", () => {
     expect(steps.filter((x) => x.ev.t === "attack" && x.ev.from === s.heroes[0].uid)).toHaveLength(2);
   });
 
+  it("Flurry doesn't add hits to a Rally attack (one a card causes)", () => {
+    let s = placeHeroes(fight([{ round: 1, enemyId: "shell" }, bossAt(9)]), card("knight"));
+    s = cast(s, card("astralBlessing", true), onHero(s, 0));
+    const charge = card("charge");
+    const after = playCard(withHand(s, [charge], 9), charge.uid, onHero(s, 0));
+    expect(after.steps.filter((x) => x.ev.t === "attack")).toHaveLength(1);
+  });
+
   it("Endless Sunrise spends every action: X times (X+1 upgraded)", () => {
     let s = placeHeroes(fight(), card("earlyBird"));
     s = cast(s, card("endlessSunrise"), { k: "none" }, 3);
